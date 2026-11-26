@@ -17,10 +17,26 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-col items-start sm:items-end gap-2">
             <span class="px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-700 dark:text-cyan-300 text-xs font-bold font-mono">
                 📁 storage/app/archives/
             </span>
+            @feature('live_data_triggers')
+                <button id="btn-cumulative-archive-update"
+                        type="button"
+                        onclick="captureCumulativeIntradaySnapshot()"
+                        class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-60 text-white text-xs font-bold shadow-sm transition">
+                    <span id="text-cumulative-archive-update">Update 52W + Volume (Cumulative)</span>
+                </button>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 text-right">
+                    Keeps earlier symbols; available once every five minutes.
+                </span>
+            @else
+                <a href="{{ route('pricing.index', ['required_tier' => 'ELITE']) }}"
+                   class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                    Cumulative intraday updates require Elite
+                </a>
+            @endif
         </div>
     </div>
 
@@ -53,8 +69,7 @@
 
     <!-- Archives Table -->
     <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
-        <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left border-collapse text-sm">
+        <x-ui.data-table label="Archived market data" export-name="archives-archived-market-data">
                 <thead>
                     <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                         <th class="py-3.5 px-4">Trade Date</th>
@@ -106,7 +121,8 @@
 
                             <!-- Raw Inspector Buttons -->
                             <td class="py-3 px-4 text-center">
-                                <div class="inline-flex items-center space-x-1.5">
+                                <div class="flex flex-col items-center gap-1.5">
+                                    <div class="inline-flex items-center gap-1.5">
                                     <button onclick="inspectArchive('{{ date('Y-m-d', strtotime($a->trade_date)) }}', '52wh')" 
                                             class="px-2.5 py-1 rounded text-xs font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-600/10 dark:hover:bg-indigo-600/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/20 transition shadow-sm">
                                         52WH JSON
@@ -115,6 +131,23 @@
                                             class="px-2.5 py-1 rounded text-xs font-bold bg-amber-50 hover:bg-amber-100 dark:bg-amber-600/10 dark:hover:bg-amber-600/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/20 transition shadow-sm">
                                         VG JSON
                                     </button>
+                                    </div>
+                                    <div class="inline-flex flex-wrap justify-center gap-1.5">
+                                        <a href="{{ route('archives.download', ['date' => date('Y-m-d', strtotime($a->trade_date)), 'type' => '52wh']) }}"
+                                           class="px-2 py-1 rounded text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-600/10 dark:hover:bg-indigo-600/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/20 transition">
+                                            Download 52WH
+                                        </a>
+                                        <a href="{{ route('archives.download', ['date' => date('Y-m-d', strtotime($a->trade_date)), 'type' => 'vg']) }}"
+                                           class="px-2 py-1 rounded text-[10px] font-bold bg-amber-50 hover:bg-amber-100 dark:bg-amber-600/10 dark:hover:bg-amber-600/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/20 transition">
+                                            Download VG
+                                        </a>
+                                        @if($a->raw_file_bhavcopy)
+                                            <a href="{{ route('archives.download', ['date' => date('Y-m-d', strtotime($a->trade_date)), 'type' => 'bhavcopy']) }}"
+                                               class="px-2 py-1 rounded text-[10px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 transition">
+                                                Download Bhavcopy
+                                            </a>
+                                        @endif
+                                    </div>
                                 </div>
                             </td>
 
@@ -138,8 +171,7 @@
                         </tr>
                     @endforelse
                 </tbody>
-            </table>
-        </div>
+            </x-ui.data-table>
 
         @if($archives->hasPages())
             <div class="px-4 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800">
@@ -196,6 +228,42 @@
         const content = document.getElementById('inspector-content').innerText;
         navigator.clipboard.writeText(content);
         showToast('Raw file content copied to clipboard!', 'success');
+    }
+
+    async function captureCumulativeIntradaySnapshot() {
+        const button = document.getElementById('btn-cumulative-archive-update');
+        const buttonText = document.getElementById('text-cumulative-archive-update');
+        if (!button || !buttonText) {
+            return;
+        }
+
+        button.disabled = true;
+        buttonText.innerText = 'Capturing NSE snapshots...';
+
+        try {
+            const response = await fetch('{{ route('api.archives.intraday-update') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                },
+                body: JSON.stringify({}),
+            });
+            const result = await response.json();
+
+            if (result.success) {
+                showToast(result.message, 'success');
+                setTimeout(() => window.location.reload(), 1200);
+            } else {
+                showToast(result.message || 'Intraday snapshot failed.', 'error');
+            }
+        } catch (error) {
+            showToast('Unable to capture the intraday snapshot: ' + error.message, 'error');
+        } finally {
+            button.disabled = false;
+            buttonText.innerText = 'Update 52W + Volume (Cumulative)';
+        }
     }
 </script>
 @endpush

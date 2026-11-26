@@ -30,7 +30,7 @@
                 <div class="flex items-center space-x-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
                     <label class="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-2">Window:</label>
                     @php
-                        $userIsPro = auth()->check() && auth()->user()->isPro();
+                        $userIsPro = app(\App\Services\FeatureAccess::class)->allows('date_matrix_extended', auth()->user());
                         $windowOptions = [3, 5, 7, 10, 15, 20, 30, 45];
                     @endphp
                     @foreach($windowOptions as $d)
@@ -53,10 +53,17 @@
                     <option value="symbol" {{ $sort === 'symbol' ? 'selected' : '' }}>Sort: Alphabetical (A-Z)</option>
                     <option value="turnover" {{ $sort === 'turnover' ? 'selected' : '' }}>Sort: Turnover / Volume</option>
                 </select>
+
+                <select name="category" onchange="this.form.submit()"
+                        class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+                    @foreach($marketCategories as $key => $label)
+                        <option value="{{ $key }}" {{ $category === $key ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
+                </select>
             </form>
 
             <!-- Export CSV -->
-            <a href="{{ route('date-matrix.export', ['tab' => $tab, 'days' => $days, 'sort' => $sort]) }}" 
+            <a href="{{ route('date-matrix.export', ['tab' => $tab, 'days' => $days, 'sort' => $sort, 'category' => $category]) }}"
                class="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-600/20 transition shadow-sm"
                title="Download Matrix Spreadsheet matching the Excel grid">
                 <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -131,7 +138,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4">
             <nav class="flex space-x-2 -mb-px">
                 <!-- Facility 1: 52-Week High Matrix -->
-                <a href="{{ route('date-matrix.index', ['tab' => '52wh', 'days' => $days, 'sort' => $sort]) }}" 
+                <a href="{{ route('date-matrix.index', ['tab' => '52wh', 'days' => $days, 'sort' => $sort, 'category' => $category]) }}"
                    class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '52wh' ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                     <span class="text-base">📈</span>
                     <span>1. 52-Week High Matrix</span>
@@ -141,7 +148,7 @@
                 </a>
 
                 <!-- Facility 2: Volume Gainers Matrix -->
-                <a href="{{ route('date-matrix.index', ['tab' => 'vg', 'days' => $days, 'sort' => $sort]) }}" 
+                <a href="{{ route('date-matrix.index', ['tab' => 'vg', 'days' => $days, 'sort' => $sort, 'category' => $category]) }}"
                    class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === 'vg' ? 'border-amber-500 text-amber-600 dark:text-amber-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                     <span class="text-base">⚡</span>
                     <span>2. Volume Gainers Matrix</span>
@@ -151,7 +158,7 @@
                 </a>
 
                 <!-- Facility 3: Combined Confluence Matrix -->
-                <a href="{{ route('date-matrix.index', ['tab' => 'combined', 'days' => $days, 'sort' => $sort]) }}" 
+                <a href="{{ route('date-matrix.index', ['tab' => 'combined', 'days' => $days, 'sort' => $sort, 'category' => $category]) }}"
                    class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === 'combined' ? 'border-violet-500 text-violet-600 dark:text-violet-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                     <span class="text-base">🚀</span>
                     <span>3. Combined 52WH + VG Confluence</span>
@@ -163,7 +170,7 @@
 
             <!-- Instant In-Page Search Box -->
             <div class="relative w-full sm:w-64 pb-2 sm:pb-0">
-                <input type="text" id="matrix-search" placeholder="Type stock symbol..." 
+                <input type="text" id="matrix-search" data-instrument-suggestions="stock" placeholder="Type stock symbol..."
                        class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 pl-9 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
                 <svg class="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -358,7 +365,7 @@
     </div>
 
     <!-- Calendar Column Matrix Table Container with Interactive Screen-Fit & Horizontal Scroll -->
-    <div id="matrix-container-panel" class="glass-panel rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xl transition-all">
+    <div id="matrix-container-panel" data-skeleton-region class="glass-panel rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xl transition-all">
         <div id="matrix-scroll-wrapper" class="overflow-x-auto custom-scrollbar max-h-[760px] relative scroll-smooth">
             <table id="matrix-table" class="w-full text-left border-collapse transition-all">
                 <!-- Table Headers: Trading Dates in Header with Blue Theme -->
@@ -426,6 +433,7 @@
 
                                             <!-- Interactive Stock Card in Cell -->
                                             <div class="stock-item group relative rounded-xl p-2 border transition-all duration-150 cursor-pointer shadow-sm hover:shadow-md {{ $bgClass }}"
+                                                 title="{{ !empty($item['index_names']) ? 'Nifty Indices: '.implode(', ', $item['index_names']) : $item['company_name'] }}"
                                                  data-symbol="{{ $sym }}"
                                                  onmouseenter="highlightSymbol('{{ $sym }}')"
                                                  onmouseleave="unhighlightSymbol()"
@@ -444,6 +452,9 @@
                                                 <!-- Middle Row: Badge Label (Streak / Spurt) -->
                                                 <div class="stock-item-badge mt-1 text-[10px] font-sans font-bold truncate text-left opacity-90">
                                                     {{ $badgeText }}
+                                                </div>
+                                                <div class="mt-1 text-[9px] font-sans font-semibold text-slate-500 dark:text-slate-400">
+                                                    {{ $item['market_category'] }}
                                                 </div>
 
                                                 <!-- Bottom Row: LTP & % Change -->
@@ -640,7 +651,7 @@
         <!-- Modal Toolbar: Search & CSV Export -->
         <div class="p-3.5 bg-slate-50/70 dark:bg-slate-900/40 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div class="relative w-full sm:w-72">
-                <input type="text" id="cat-modal-search" placeholder="Search by symbol or company..."
+                <input type="text" id="cat-modal-search" data-instrument-suggestions="stock" placeholder="Search by symbol or company..."
                        oninput="filterCategoryModalTable(this.value)"
                        class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 pl-9 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
                 <svg class="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -841,6 +852,15 @@
                     </div>
                 </td>
             `;
+
+            if (Array.isArray(stk.index_names) && stk.index_names.length > 0) {
+                const indexHint = document.createElement('span');
+                indexHint.className = 'block mt-0.5 text-[9px] font-medium text-slate-500 dark:text-slate-400';
+                indexHint.textContent = `Indices: ${stk.index_names.slice(0, 3).join(', ')}${stk.index_names.length > 3 ? ` +${stk.index_names.length - 3}` : ''}`;
+                indexHint.title = `Nifty Indices: ${stk.index_names.join(', ')}`;
+                tr.cells[1].appendChild(indexHint);
+            }
+
             tbody.appendChild(tr);
         });
     }
@@ -1046,7 +1066,11 @@
             const timeline = data.timeline || [];
 
             document.getElementById('stl-symbol').innerText = stk.symbol;
-            document.getElementById('stl-company').innerText = stk.company_name;
+            const indexNames = stk.index_names || [];
+            const indexHint = indexNames.length > 0
+                ? ` · Indices: ${indexNames.slice(0, 3).join(', ')}${indexNames.length > 3 ? ` +${indexNames.length - 3}` : ''}`
+                : '';
+            document.getElementById('stl-company').innerText = `${stk.company_name}${indexHint}`;
             document.getElementById('stl-series').innerText = stk.series;
             document.getElementById('stl-sector').innerText = stk.sector;
 

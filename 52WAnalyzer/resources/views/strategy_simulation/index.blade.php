@@ -18,8 +18,9 @@
                 Forward-Testing & Strategy Simulator
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-                Evaluate daily stock buying models with custom capital, SME/Upper Circuit exclusions, and head-to-head holding period comparisons.
+                Signals and snapshot LTPs come from imported daily JSON archives; OHLCV bars take precedence when available. Missing exit-date prices are left open, not interpolated.
             </p>
+            <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Latest imported archive: {{ $archiveDate ?? 'none available' }} · Results are historical simulations, not live signals.</p>
         </div>
 
         <!-- Quick Top Actions -->
@@ -43,7 +44,7 @@
         <form method="GET" action="{{ route('strategy-simulation.index') }}" id="simulationForm" class="space-y-4">
             
             <!-- Top Controls Row -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 
                 <!-- Universe Selector -->
                 <div>
@@ -83,10 +84,22 @@
                 <!-- To Date -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                        📅 End Date (Forward Limit)
+                        📅 Last Signal Date
                     </label>
                     <input type="date" name="to_date" value="{{ $toDate }}" min="{{ $minDbDate }}" max="{{ $maxDbDate }}"
                            class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Market Category
+                    </label>
+                    <select name="market_category" onchange="this.form.submit()"
+                            class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+                        @foreach($marketCategories as $key => $label)
+                            <option value="{{ $key }}" {{ $marketCategory === $key ? 'selected' : '' }}>{{ $label }}</option>
+                        @endforeach
+                    </select>
                 </div>
             </div>
 
@@ -132,8 +145,20 @@
         </form>
     </div>
 
+    @php
+        $strategiesNeedingPrices = collect($strategyResults)->filter(fn ($strat) => $strat['closed_trades'] > 0 && $strat['exact_exit_pct'] < 75);
+    @endphp
+    @if($strategiesNeedingPrices->isNotEmpty())
+        <div role="note" class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+            <strong>Price data is incomplete for {{ $strategiesNeedingPrices->count() }} strategies.</strong>
+            Daily prices exist only for stocks that appeared on the 52-week-high or volume-gainer lists. When a stock has no quote on its exit session, the exit uses its
+            <em>last known</em> price (marked ≈), which tends to flatter results because stocks usually leave those lists after falling. Trades with no price after entry show <strong>NO PRICE</strong>.
+            Run <code class="rounded bg-white/60 px-1 py-0.5 font-mono dark:bg-slate-900/60">php artisan nse:backfill-bhavcopy</code> to load real daily closes and make every exit exact.
+        </div>
+    @endif
+
     @if($champion)
-    <!-- 🏆 Strategy Champion & Empirical Verdict Banner -->
+    <!-- Best observed strategy for the selected sample -->
     <div class="glass-panel p-6 rounded-3xl border-2 border-emerald-500/40 bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-indigo-500/10 dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-indigo-950/30 relative overflow-hidden">
         <div class="absolute -right-8 -bottom-8 opacity-10 dark:opacity-5 pointer-events-none">
             <span class="text-9xl">🏆</span>
@@ -143,21 +168,18 @@
             <div class="space-y-2 max-w-2xl">
                 <div class="flex items-center gap-2">
                     <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500 text-white shadow-md shadow-emerald-500/30 flex items-center gap-1.5">
-                        <span>🏆</span> MOST FAVORABLE STRATEGY FOR REWARD
+                        <span>🏆</span> HIGHEST OBSERVED REWARD SCORE
                     </span>
                     <span class="text-xs font-bold text-emerald-700 dark:text-emerald-300">
                         {{ $champion['name'] }}
                     </span>
                 </div>
                 <h2 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                    {{ $champion['badge'] }} delivers the highest risk-adjusted reward
+                    {{ $champion['badge'] }} ranked highest in this sample
                 </h2>
                 <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                    Based on quantitative forward simulation across <strong>{{ number_format($champion['total_trades']) }} deliverable signals</strong>, holding for <strong>{{ $champion['name'] }}</strong> generates a superior <strong>+{{ $champion['roi_pct'] }}% Total Return</strong> with a <strong>{{ $champion['win_rate'] }}% Win Rate</strong> and <strong>{{ $champion['profit_factor'] }}x Profit Factor</strong>.
+                    Based on <strong>{{ number_format($champion['closed_trades']) }} closed trades with observed prices</strong>, this strategy returned <strong>{{ $champion['roi_pct'] }}%</strong> with a <strong>{{ $champion['win_rate'] }}% win rate</strong> and <strong>{{ $champion['profit_factor'] }}x profit factor</strong> in the selected sample.
                 </p>
-                <div class="text-[11px] text-slate-500 dark:text-slate-400 italic">
-                    💡 <strong>Quantitative Insight:</strong> BTST exits frequently experience friction from morning whipsaws. Extending holding to 15–30 sessions allows institutional momentum markup cycles to mature and compound gains.
-                </div>
             </div>
 
             <!-- Key Champion Metrics -->
@@ -188,6 +210,10 @@
             </div>
         </div>
     </div>
+    @else
+        <div class="glass-panel p-4 rounded-2xl border border-amber-300/60 dark:border-amber-500/30 text-sm text-amber-800 dark:text-amber-200">
+            No closed trades have a price observation for the selected signal window. Import more archive snapshots or OHLCV history before comparing strategy returns.
+        </div>
     @endif
 
     <!-- Comparative Leaderboard: 6 Strategies Head-to-Head Cards -->
@@ -261,6 +287,15 @@
                             <span class="text-[10px] font-semibold text-slate-400 uppercase">Total Trades</span>
                             <div class="text-xs font-bold text-slate-700 dark:text-slate-300">
                                 {{ number_format($strat['closed_trades']) }} closed
+                                <span class="block text-[10px] font-medium text-slate-400">
+                                    {{ number_format($strat['open_trades']) }} open · {{ number_format($strat['no_data_trades']) }} no price
+                                </span>
+                                @if($strat['estimated_exits'] > 0)
+                                    <span class="block text-[10px] font-medium text-amber-600 dark:text-amber-400"
+                                          title="These exits used the stock's last known price because it had no quote on the exit session.">
+                                        {{ number_format($strat['estimated_exits']) }} estimated exits
+                                    </span>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -303,6 +338,7 @@
                 <input type="hidden" name="to_date" value="{{ $toDate }}">
                 <input type="hidden" name="exclude_sme" value="{{ $excludeSme ? '1' : '0' }}">
                 <input type="hidden" name="exclude_uc" value="{{ $excludeUc ? '1' : '0' }}">
+                <input type="hidden" name="market_category" value="{{ $marketCategory }}">
                 <input type="hidden" name="active_strat" value="{{ $activeStratKey }}">
 
                 <!-- Status Filter Pills -->
@@ -310,11 +346,12 @@
                     <button type="submit" name="status" value="ALL" class="px-2.5 py-1 text-xs font-bold rounded-lg transition {{ $statusFilter === 'ALL' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400' }}">All</button>
                     <button type="submit" name="status" value="WON" class="px-2.5 py-1 text-xs font-bold rounded-lg transition {{ $statusFilter === 'WON' ? 'bg-emerald-500 text-white shadow-sm' : 'text-emerald-600 dark:text-emerald-400' }}">Won</button>
                     <button type="submit" name="status" value="LOST" class="px-2.5 py-1 text-xs font-bold rounded-lg transition {{ $statusFilter === 'LOST' ? 'bg-rose-500 text-white shadow-sm' : 'text-rose-600 dark:text-rose-400' }}">Lost</button>
+                    <button type="submit" name="status" value="NO_DATA" title="Holding period ended but the stock has no price data" class="px-2.5 py-1 text-xs font-bold rounded-lg transition {{ $statusFilter === 'NO_DATA' ? 'bg-amber-500 text-white shadow-sm' : 'text-amber-600 dark:text-amber-400' }}">No price</button>
                     <button type="submit" name="status" value="OPEN" class="px-2.5 py-1 text-xs font-bold rounded-lg transition {{ $statusFilter === 'OPEN' ? 'bg-indigo-500 text-white shadow-sm' : 'text-indigo-600 dark:text-indigo-400' }}">Open</button>
                 </div>
 
                 <!-- Symbol Search Input -->
-                <input type="text" name="search" value="{{ $search }}" placeholder="Search symbol..."
+                <input type="text" name="search" value="{{ $search }}" data-instrument-suggestions="stock" placeholder="Search symbol..."
                        class="w-36 sm:w-44 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
 
                 <button type="submit" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-sm transition">
@@ -330,8 +367,7 @@
         </div>
 
         <!-- Trade Table -->
-        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-            <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-left text-xs">
+        <x-ui.data-table label="Simulated trades" export-name="strategy-simulation-simulated-trades">
                 <thead class="bg-slate-50 dark:bg-slate-850 text-slate-600 dark:text-slate-400 uppercase tracking-wider text-[10px] font-bold">
                     <tr>
                         <th class="px-4 py-3">Symbol</th>
@@ -353,6 +389,10 @@
                                 <a href="https://www.tradingview.com/chart/?symbol=NSE%3A{{ $trade['symbol'] }}" target="_blank"
                                    class="hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1">
                                     {{ $trade['symbol'] }}
+                                    <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-sans font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ $trade['market_category'] }}</span>
+                                    @if($trade['index_names'] !== [])
+                                        <span class="text-[9px] font-sans font-medium text-slate-500 dark:text-slate-400">{{ implode(', ', array_slice($trade['index_names'], 0, 3)) }}</span>
+                                    @endif
                                     <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                                     </svg>
@@ -371,6 +411,9 @@
                             </td>
                             <td class="px-3 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
                                 {{ $trade['exit_date'] ?? '—' }}
+                                @if(($trade['price_basis'] ?? null) === 'last_known')
+                                    <span class="block text-[9px] font-semibold text-amber-600 dark:text-amber-400" title="No quote on the exit session; priced at the last known close.">≈ price of {{ $trade['price_date'] }}</span>
+                                @endif
                                 @if(isset($trade['exit_reason']) && $trade['exit_reason'] !== 'Time Horizon')
                                     <span class="block text-[9px] text-indigo-500 font-semibold">{{ $trade['exit_reason'] }}</span>
                                 @endif
@@ -393,8 +436,17 @@
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20">
                                         LOST
                                     </span>
+                                @elseif($trade['status'] === 'FLAT')
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-500/10 text-slate-700 dark:text-slate-300 border border-slate-500/20">
+                                        FLAT
+                                    </span>
+                                @elseif($trade['status'] === 'NO_DATA')
+                                    <span title="Holding period ended on {{ $trade['exit_date'] }} but no price exists for this stock after entry."
+                                          class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                                        NO PRICE
+                                    </span>
                                 @else
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
+                                    <span title="Holding period has not ended yet." class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
                                         OPEN
                                     </span>
                                 @endif
@@ -408,8 +460,8 @@
                                     <input type="hidden" name="stop_loss" value="{{ round($trade['entry_price'] * 0.95, 2) }}">
                                     <input type="hidden" name="target_price" value="{{ round($trade['entry_price'] * 1.15, 2) }}">
                                     <input type="hidden" name="quantity" value="{{ $trade['quantity'] }}">
-                                    <input type="hidden" name="status" value="{{ $trade['status'] }}">
-                                    <input type="hidden" name="exit_date" value="{{ $trade['exit_date'] ?? '' }}">
+                                    <input type="hidden" name="status" value="{{ match($trade['status']) { 'WON', 'LOST', 'OPEN' => $trade['status'], 'FLAT' => 'CLOSED', default => 'OPEN' } }}">
+                                    <input type="hidden" name="exit_date" value="{{ $trade['exit_price'] ? ($trade['exit_date'] ?? '') : '' }}">
                                     <input type="hidden" name="exit_price" value="{{ $trade['exit_price'] ?? '' }}">
                                     <input type="hidden" name="notes" value="Forward-Test [{{ $universe }}] {{ $strategyResults[$activeStratKey]['badge'] ?? '' }} (Budget ₹{{ $capitalPerStock }})">
                                     
@@ -430,8 +482,7 @@
                         </tr>
                     @endforelse
                 </tbody>
-            </table>
-        </div>
+            </x-ui.data-table>
 
         <!-- Pagination Controls -->
         @if($totalPages > 1)
@@ -486,6 +537,7 @@
             <input type="hidden" name="capital" value="{{ $capitalPerStock }}">
             <input type="hidden" name="from_date" value="{{ $fromDate }}">
             <input type="hidden" name="to_date" value="{{ $toDate }}">
+            <input type="hidden" name="market_category" value="{{ $marketCategory }}">
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Select Strategy to Log</label>

@@ -13,7 +13,7 @@
             </div>
             <h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Interactive Trade Journal</h1>
             <p class="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
-                Replaces the empty 1-row template from Excel. Track real-time open positions, target scale-outs, stop loss discipline, and aggregate portfolio win rate.
+                Track entries, exits, realized results, and open-position mark-to-market using the latest available archive or OHLCV quote.
             </p>
         </div>
 
@@ -63,38 +63,54 @@
 
     <!-- Filter Bar -->
     <div class="flex items-center space-x-2">
-        <a href="{{ route('journal.index') }}" 
+        <a href="{{ route('journal.index', ['market_category' => $marketCategory]) }}"
            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ $statusFilter === 'ALL' ? 'bg-blue-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
             All ({{ $totalTrades }})
         </a>
-        <a href="{{ route('journal.index', ['status' => 'OPEN']) }}" 
+        <a href="{{ route('journal.index', ['status' => 'OPEN', 'market_category' => $marketCategory]) }}"
            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ $statusFilter === 'OPEN' ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
             Active Open ({{ $openTrades }})
         </a>
-        <a href="{{ route('journal.index', ['status' => 'WON']) }}" 
+        <a href="{{ route('journal.index', ['status' => 'WON', 'market_category' => $marketCategory]) }}"
            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ $statusFilter === 'WON' ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
             Won ({{ $wonTrades }})
         </a>
-        <a href="{{ route('journal.index', ['status' => 'LOST']) }}" 
+        <a href="{{ route('journal.index', ['status' => 'LOST', 'market_category' => $marketCategory]) }}"
            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ $statusFilter === 'LOST' ? 'bg-rose-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
             Lost ({{ $lostTrades }})
         </a>
     </div>
 
+    <form method="GET" action="{{ route('journal.index') }}" class="glass-panel p-4 rounded-2xl flex flex-wrap items-end gap-3">
+        @if($statusFilter !== 'ALL')
+            <input type="hidden" name="status" value="{{ $statusFilter }}">
+        @endif
+        <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Stock market category
+            <select name="market_category" class="mt-1 block bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
+                @foreach($marketCategories as $key => $label)
+                    <option value="{{ $key }}" {{ $marketCategory === $key ? 'selected' : '' }}>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold">Filter trades</button>
+    </form>
+
     <!-- Trades Table -->
     <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
-        <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left border-collapse text-sm">
+        <x-ui.data-table label="Trade journal" export-name="trade-journal-trade-journal">
                 <thead>
                     <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                         <th class="py-3.5 px-4">Symbol</th>
                         <th class="py-3.5 px-4">Entry Date</th>
                         <th class="py-3.5 px-4 text-right">Entry (₹)</th>
+                        <th class="py-3.5 px-4 text-right">Latest Quote (₹)</th>
                         <th class="py-3.5 px-4 text-right">Stop Loss (₹)</th>
                         <th class="py-3.5 px-4 text-right">Target (₹)</th>
                         <th class="py-3.5 px-4 text-right">Quantity</th>
                         <th class="py-3.5 px-4 text-center">Status</th>
                         <th class="py-3.5 px-4 text-right">Realized P&L</th>
+                        <th class="py-3.5 px-4 text-right">Unrealized P&L</th>
                         <th class="py-3.5 px-4 text-center">Action</th>
                     </tr>
                 </thead>
@@ -103,6 +119,8 @@
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                             <td class="py-3 px-4 font-mono font-extrabold text-slate-900 dark:text-white text-base">
                                 {{ $t->stock->symbol }}
+                                <span class="block text-[10px] font-sans font-semibold text-blue-600 dark:text-blue-300">{{ $t->stock->marketCategoryLabel() }}</span>
+                                <x-index-membership-hint :indices="$t->stock->marketIndices" />
                             </td>
 
                             <td class="py-3 px-4 text-xs font-mono text-slate-600 dark:text-slate-400">
@@ -111,6 +129,15 @@
 
                             <td class="py-3 px-4 text-right font-mono text-slate-900 dark:text-white font-bold">
                                 ₹{{ number_format($t->entry_price, 2) }}
+                            </td>
+
+                            <td class="py-3 px-4 text-right font-mono text-slate-700 dark:text-slate-300">
+                                @if($t->market_price !== null)
+                                    ₹{{ number_format($t->market_price, 2) }}
+                                    <span class="block text-[10px] text-slate-400">{{ $t->market_price_date }} · {{ $t->market_price_source }}</span>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
                             </td>
 
                             <td class="py-3 px-4 text-right font-mono text-rose-600 dark:text-rose-400 font-semibold">
@@ -147,6 +174,16 @@
                                 @endif
                             </td>
 
+                            <td class="py-3 px-4 text-right font-mono font-black">
+                                @if($t->unrealized_pnl !== null)
+                                    <span class="{{ $t->unrealized_pnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}">
+                                        {{ $t->unrealized_pnl >= 0 ? '+' : '' }}₹{{ number_format($t->unrealized_pnl, 2) }}
+                                    </span>
+                                @else
+                                    <span class="text-slate-400 dark:text-slate-500 text-xs">—</span>
+                                @endif
+                            </td>
+
                             <td class="py-3 px-4 text-center">
                                 <form method="POST" action="{{ route('journal.destroy', $t->id) }}" onsubmit="return confirm('Remove this trade entry?')" class="inline">
                                     @csrf
@@ -161,14 +198,13 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="py-12 text-center text-slate-500 dark:text-slate-400">
+                            <td colspan="11" class="py-12 text-center text-slate-500 dark:text-slate-400">
                                 No trades logged yet. Click "Log New Trade" or use the Risk Calculator to record your first trade!
                             </td>
                         </tr>
                     @endforelse
                 </tbody>
-            </table>
-        </div>
+            </x-ui.data-table>
 
         @if($trades->hasPages())
             <div class="px-4 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800">
@@ -191,7 +227,7 @@
             @csrf
             <div>
                 <label class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Symbol</label>
-                <input type="text" name="symbol" required placeholder="e.g. TRENT" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white uppercase font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none shadow-sm">
+                <input type="text" name="symbol" data-instrument-suggestions="stock" required placeholder="e.g. TRENT" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white uppercase font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none shadow-sm">
             </div>
 
             <div class="grid grid-cols-2 gap-3">

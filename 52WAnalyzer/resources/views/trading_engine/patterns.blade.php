@@ -22,8 +22,14 @@
     <!-- Filter Bar -->
     <div class="glass-panel p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
         <form method="GET" action="{{ route('trading-engine.patterns') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search symbol..."
+            <input type="text" name="search" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol..."
                    class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+
+            <select name="market_category" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none shadow-sm">
+                @foreach($marketCategories as $key => $label)
+                    <option value="{{ $key }}" {{ $marketCategory === $key ? 'selected' : '' }}>{{ $label }}</option>
+                @endforeach
+            </select>
             
             <select name="pattern" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none max-w-xs shadow-sm">
                 <option value="ALL">All 23 Technical Patterns</option>
@@ -58,8 +64,7 @@
 
     <!-- Table -->
     <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
-        <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left border-collapse text-sm">
+        <x-ui.data-table label="Detected patterns" export-name="trading-engine-detected-patterns">
                 <thead>
                     <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                         <th class="py-3.5 px-4">Symbol</th>
@@ -74,6 +79,8 @@
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                             <td class="py-3 px-4 font-mono font-extrabold text-slate-900 dark:text-white text-base">
                                 {{ $p->stock->symbol }}
+                                <span class="block text-[10px] font-sans font-semibold text-indigo-600 dark:text-indigo-300">{{ $p->stock->marketCategoryLabel() }}</span>
+                                <x-index-membership-hint :indices="$p->stock->marketIndices" />
                             </td>
 
                             <td class="py-3 px-4">
@@ -112,8 +119,7 @@
                         </tr>
                     @endforelse
                 </tbody>
-            </table>
-        </div>
+            </x-ui.data-table>
 
         @if($patterns->hasPages())
             <div class="px-4 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800">

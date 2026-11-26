@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Log;
 
 class SystemSyncService
 {
+    public const GLOBAL_SYNC_LOCK_KEY = 'nse_global_daily_sync_lock';
+
     public function __construct(
         protected DailyAnalysisService $analysisService,
         protected TradingCalendarService $calendar,
@@ -24,7 +26,7 @@ class SystemSyncService
         $today = $now->format('Y-m-d');
 
         // 1. If today is not a trading day (weekend or NSE holiday), do not sync
-        if (!$this->calendar->isTradingDay($today)) {
+        if (! $this->calendar->isTradingDay($today)) {
             return false;
         }
 
@@ -47,9 +49,9 @@ class SystemSyncService
      */
     public function executeGlobalSync(string $triggeredBy = 'AUTO_FIRST_LOGIN', ?int $userId = null, ?string $forceDate = null): array
     {
-        $lock = Cache::lock('nse_global_daily_sync_lock', 180);
+        $lock = Cache::lock(self::GLOBAL_SYNC_LOCK_KEY, 180);
 
-        if (!$lock->get()) {
+        if (! $lock->get()) {
             return [
                 'success' => false,
                 'status' => 'IN_PROGRESS',
@@ -67,7 +69,7 @@ class SystemSyncService
             $isTradingDay = $this->calendar->isTradingDay($targetDate);
             $nonTradingReason = $this->calendar->getNonTradingReason($targetDate);
 
-            if (!$isTradingDay && !$forceDate) {
+            if (! $isTradingDay && ! $forceDate) {
                 // Determine latest past trading day
                 $latestTradingDay = $this->calendar->getLatestTradingDay($targetDate);
 
@@ -118,14 +120,14 @@ class SystemSyncService
             return [
                 'success' => ($status === 'SUCCESS'),
                 'status' => $status,
-                'message' => ($status === 'SUCCESS') 
+                'message' => ($status === 'SUCCESS')
                     ? "Successfully synced {$syncLog->records_52wh} 52W Highs, {$syncLog->records_vg} Volume Gainers, and {$syncLog->records_bhavcopy} Bhavcopy bars."
                     : "NSE sync completed with warnings: {$notes}",
                 'trade_date' => $targetDate,
                 'sync_log' => $syncLog,
             ];
         } catch (\Throwable $e) {
-            Log::error("System NSE sync failed: " . $e->getMessage(), ['exception' => $e]);
+            Log::error('System NSE sync failed: '.$e->getMessage(), ['exception' => $e]);
 
             SystemSyncLog::create([
                 'trade_date' => $forceDate ?: Carbon::now('Asia/Kolkata')->format('Y-m-d'),
@@ -136,13 +138,13 @@ class SystemSyncService
                 'records_52wh' => 0,
                 'records_vg' => 0,
                 'records_bhavcopy' => 0,
-                'notes' => 'Execution error: ' . $e->getMessage(),
+                'notes' => 'Execution error: '.$e->getMessage(),
             ]);
 
             return [
                 'success' => false,
                 'status' => 'FAILED',
-                'message' => 'Synchronization failed: ' . $e->getMessage(),
+                'message' => 'Synchronization failed: '.$e->getMessage(),
                 'records' => null,
             ];
         } finally {

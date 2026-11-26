@@ -4,12 +4,25 @@
 
 @section('content')
 <div class="space-y-6">
+    @php
+        $dashboardQuery = ['date' => $selectedDate, 'category' => $category];
+        $preservedDashboardFilters = request()->only([
+            'search',
+            'min_streak',
+            'status',
+            'sort',
+            'sector',
+            'market_cap_min',
+            'market_cap_max',
+        ]);
+    @endphp
 
     <!-- Top Controls: Date Switcher & Search -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 glass-panel p-4 rounded-2xl">
-        <div class="flex items-center space-x-3">
+    <x-ui.filter-drawer id="dashboard-filter-drawer" label="Date, category & search" class="glass-panel rounded-2xl">
+    <div class="flex flex-col gap-4 p-4">
+        <div class="flex flex-wrap items-center gap-3">
             <span class="text-xs uppercase font-bold tracking-wider text-slate-600 dark:text-slate-400">Trade Date:</span>
-            <form method="GET" action="{{ route('dashboard') }}" id="date-form" class="inline-flex items-center">
+            <form method="GET" action="{{ route('dashboard') }}" id="date-form" class="flex flex-wrap items-end gap-2">
                 <select name="date" onchange="document.getElementById('date-form').submit()" 
                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none cursor-pointer shadow-sm">
                     @foreach($availableDates as $d)
@@ -18,15 +31,54 @@
                         </option>
                     @endforeach
                 </select>
+                <select name="category" onchange="document.getElementById('date-form').submit()"
+                        aria-label="Filter by market category"
+                        class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none cursor-pointer shadow-sm">
+                    @foreach($categories as $key => $label)
+                        <option value="{{ $key }}" {{ $key === $category ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
+                </select>
+                <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Sector
+                    <select name="sector" onchange="document.getElementById('date-form').submit()"
+                            class="mt-1 block bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm rounded-xl px-3 py-2 shadow-sm">
+                        <option value="">All sectors</option>
+                        @foreach($sectors as $availableSector)
+                            <option value="{{ $availableSector }}" {{ $availableSector === $sector ? 'selected' : '' }}>{{ $availableSector }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Min market cap (₹ Cr)
+                    <input type="number" min="0" step="0.01" name="market_cap_min" value="{{ $marketCapMin }}"
+                           class="mt-1 block w-36 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
+                </label>
+                <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Max market cap (₹ Cr)
+                    <input type="number" min="0" step="0.01" name="market_cap_max" value="{{ $marketCapMax }}"
+                           class="mt-1 block w-36 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
+                </label>
+                <input type="hidden" name="search" value="{{ request('search') }}">
+                @if(request('sort')) <input type="hidden" name="sort" value="{{ request('sort') }}"> @endif
                 @if(request('min_streak')) <input type="hidden" name="min_streak" value="{{ request('min_streak') }}"> @endif
                 @if(request('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
+                <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">
+                    Apply facets
+                </button>
             </form>
         </div>
 
-        <form method="GET" action="{{ route('dashboard') }}" class="flex items-center space-x-2">
+        <form method="GET" action="{{ route('dashboard') }}" class="flex flex-wrap items-center gap-2">
             <input type="hidden" name="date" value="{{ $selectedDate }}">
+            <input type="hidden" name="category" value="{{ $category }}">
+            <input type="hidden" name="sector" value="{{ $sector }}">
+            <input type="hidden" name="market_cap_min" value="{{ $marketCapMin }}">
+            <input type="hidden" name="market_cap_max" value="{{ $marketCapMax }}">
+            @if(request('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
+            @if(request('min_streak')) <input type="hidden" name="min_streak" value="{{ request('min_streak') }}"> @endif
+            @if(request('sort')) <input type="hidden" name="sort" value="{{ request('sort') }}"> @endif
             <div class="relative w-full sm:w-64">
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search symbol or company..."
+                <input type="text" name="search" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol, company, or sector..."
                        class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 pl-9 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
                 <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -35,85 +87,49 @@
             <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl shadow-sm transition">
                 Filter
             </button>
-            @if(request('search') || request('min_streak') || request('status'))
-                <a href="{{ route('dashboard', ['date' => $selectedDate]) }}" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm rounded-xl transition">
+            @if(request('search') || request('min_streak') || request('status') || $sector !== null || $marketCapMin !== null || $marketCapMax !== null)
+                <a href="{{ route('dashboard', ['date' => $selectedDate, 'category' => $category]) }}" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm rounded-xl transition">
                     Clear
                 </a>
             @endif
         </form>
+        @error('market_cap_max')
+            <p class="text-sm text-rose-600 dark:text-rose-400">{{ $message }}</p>
+        @enderror
     </div>
+    </x-ui.filter-drawer>
+    @if($dateWasAdjusted)
+        <div role="status" class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
+            No 52-week-high data was available for the requested date. Showing the latest available trading date, {{ date('D, d M Y', strtotime($selectedDate)) }}.
+        </div>
+    @endif
 
     <!-- 5 Daily Summary Metric Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <!-- Total 52WH -->
-        <div class="glass-card p-4 rounded-2xl relative overflow-hidden">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total 52W Highs</span>
-                <span class="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                    </svg>
-                </span>
-            </div>
-            <div class="mt-2 flex items-baseline justify-between">
-                <span class="text-3xl font-extrabold text-slate-900 dark:text-white font-mono">{{ $total52whCount }}</span>
-                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">equities</span>
-            </div>
-            <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">Recorded on {{ date('d M', strtotime($selectedDate)) }}</div>
-        </div>
-
-        <!-- New Entries -->
-        <div class="glass-card p-4 rounded-2xl relative overflow-hidden">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">New Breakouts</span>
-                <span class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                    </svg>
-                </span>
-            </div>
-            <div class="mt-2 flex items-baseline justify-between">
-                <span class="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">{{ $summary52wh->new_count ?? $new52whCount }}</span>
-                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">New (Day 1)</span>
-            </div>
-            <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">Fresh 52W high entries</div>
-        </div>
-
-        <!-- Repeated / Continuing -->
-        <div class="glass-card p-4 rounded-2xl relative overflow-hidden">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Continuing Streaks</span>
-                <span class="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
-                    </svg>
-                </span>
-            </div>
-            <div class="mt-2 flex items-baseline justify-between">
-                <span class="text-3xl font-extrabold text-amber-600 dark:text-amber-400 font-mono">{{ $summary52wh->repeated_count ?? $continuingCount }}</span>
-                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">Streak ≥ 2d</span>
-            </div>
-            <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">Maintained high from prior day</div>
-        </div>
-
-        <!-- Dropped -->
-        <div class="glass-card p-4 rounded-2xl relative overflow-hidden">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Dropped</span>
-                <span class="p-1.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                    </svg>
-                </span>
-            </div>
-            <div class="mt-2 flex items-baseline justify-between">
-                <span class="text-3xl font-extrabold text-rose-600 dark:text-rose-400 font-mono">{{ $summary52wh->dropped_count ?? 0 }}</span>
-                <span class="text-xs text-slate-500 dark:text-slate-400">fell off list</span>
-            </div>
-            <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">Failed to refresh 52W high</div>
-        </div>
-
-        <!-- Top Streak Performer -->
+        <x-ui.kpi-card
+            label="Total 52W Highs"
+            :value="$total52whCount"
+            :description="'Recorded on '.date('d M', strtotime($selectedDate))"
+        />
+        <x-ui.kpi-card
+            label="New Breakouts"
+            :value="$new52whCount"
+            description="Fresh 52-week high entries"
+            change="New (Day 1)"
+            trend="positive"
+        />
+        <x-ui.kpi-card
+            label="Continuing Streaks"
+            :value="$continuingCount"
+            description="Maintained high from prior day"
+            change="Streak ≥ 2d"
+        />
+        <x-ui.kpi-card
+            label="Dropped"
+            :value="$summary52wh->dropped_count ?? ($category === 'ALL' ? 0 : '—')"
+            description="Fell off the list"
+            trend="negative"
+        />
         <div class="glass-card p-4 rounded-2xl relative overflow-hidden col-span-2 lg:col-span-1 bg-gradient-to-br from-indigo-50/80 to-white dark:from-slate-900 dark:to-indigo-950/40 border-indigo-200 dark:border-indigo-500/30">
             <div class="flex items-center justify-between">
                 <span class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 uppercase tracking-wider">Streak Leader</span>
@@ -140,23 +156,23 @@
             <!-- Filter Pills Bar -->
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2">
-                    <a href="{{ route('dashboard', ['date' => $selectedDate]) }}" 
+                    <a href="{{ route('dashboard', array_merge($dashboardQuery, $preservedDashboardFilters, ['status' => null, 'min_streak' => null])) }}"
                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition {{ !request('min_streak') && !request('status') ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
                         All ({{ $total52whCount }})
                     </a>
-                    <a href="{{ route('dashboard', ['date' => $selectedDate, 'status' => 'new']) }}" 
+                    <a href="{{ route('dashboard', array_merge($dashboardQuery, $preservedDashboardFilters, ['status' => 'new', 'min_streak' => null])) }}"
                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition {{ request('status') === 'new' ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
                         ✨ New Breakouts ({{ $new52whCount }})
                     </a>
-                    <a href="{{ route('dashboard', ['date' => $selectedDate, 'status' => 'continuing']) }}" 
+                    <a href="{{ route('dashboard', array_merge($dashboardQuery, $preservedDashboardFilters, ['status' => 'continuing', 'min_streak' => null])) }}"
                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition {{ request('status') === 'continuing' ? 'bg-amber-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
                         🔥 Continuing Streaks ({{ $continuingCount }})
                     </a>
-                    <a href="{{ route('dashboard', ['date' => $selectedDate, 'min_streak' => 3]) }}" 
+                    <a href="{{ route('dashboard', array_merge($dashboardQuery, $preservedDashboardFilters, ['min_streak' => 3, 'status' => null])) }}"
                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition {{ request('min_streak') == 3 ? 'bg-purple-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
                         Streaks ≥ 3d
                     </a>
-                    <a href="{{ route('dashboard', ['date' => $selectedDate, 'min_streak' => 5]) }}" 
+                    <a href="{{ route('dashboard', array_merge($dashboardQuery, $preservedDashboardFilters, ['min_streak' => 5, 'status' => null])) }}"
                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition {{ request('min_streak') == 5 ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
                         Elite ≥ 5d
                     </a>
@@ -167,6 +183,10 @@
                     <span>Sort by:</span>
                     <form method="GET" action="{{ route('dashboard') }}" id="sort-form">
                         <input type="hidden" name="date" value="{{ $selectedDate }}">
+                        <input type="hidden" name="category" value="{{ $category }}">
+                        <input type="hidden" name="sector" value="{{ $sector }}">
+                        <input type="hidden" name="market_cap_min" value="{{ $marketCapMin }}">
+                        <input type="hidden" name="market_cap_max" value="{{ $marketCapMax }}">
                         @if(request('search')) <input type="hidden" name="search" value="{{ request('search') }}"> @endif
                         @if(request('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
                         @if(request('min_streak')) <input type="hidden" name="min_streak" value="{{ request('min_streak') }}"> @endif
@@ -184,8 +204,11 @@
 
             <!-- Table Container -->
             <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
-                <div class="overflow-x-auto custom-scrollbar">
-                    <table class="w-full text-left border-collapse text-sm">
+                <x-ui.data-table
+                    label="52-week high stock results"
+                    caption="Stocks reaching a 52-week high on the selected trading date"
+                    :export-name="'52-week-highs-'.$selectedDate"
+                >
                         <thead>
                             <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                                 <th class="py-3.5 px-4">Symbol & Company</th>
@@ -194,36 +217,41 @@
                                 <th class="py-3.5 px-4 text-right">New 52WH</th>
                                 <th class="py-3.5 px-4 text-center">Consecutive Streak</th>
                                 <th class="py-3.5 px-4 text-center">30-Day Activity</th>
-                                <th class="py-3.5 px-4 text-center">Action</th>
+                                <th class="py-3.5 px-4 text-center" data-export-ignore>Action</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200 dark:divide-slate-800/60">
                             @forelse($records as $row)
                                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors group">
                                     <!-- Symbol & Company -->
-                                    <td class="py-3 px-4">
-                                        <div class="flex items-center space-x-2">
+                                    <td class="py-3 px-4" data-label="Symbol & Company">
+                                        <div class="flex flex-wrap items-center gap-2">
                                             <span class="font-extrabold text-slate-900 dark:text-white font-mono text-base group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                                                 {{ $row->stock->symbol }}
                                             </span>
+                                            <x-ui.stock-badge :label="$row->stock->marketCategoryLabel()" />
                                             @if($row->is_new)
-                                                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">NEW</span>
+                                                <x-ui.stock-badge label="NEW" variant="positive" />
                                             @else
-                                                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">DAY {{ $row->consecutive_days }}</span>
+                                                <x-ui.stock-badge :label="'DAY '.$row->consecutive_days" variant="alert" />
                                             @endif
                                         </div>
                                         <div class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs mt-0.5">
                                             {{ $row->stock->company_name ?? 'Equity' }}
                                         </div>
+                                        @if($row->stock->sector)
+                                            <x-ui.sector-pill :label="$row->stock->sector" class="mt-1" />
+                                        @endif
+                                        <x-index-membership-hint :indices="$row->stock->marketIndices" />
                                     </td>
 
                                     <!-- LTP -->
-                                    <td class="py-3 px-4 text-right font-mono font-semibold text-slate-800 dark:text-slate-200">
+                                    <td class="py-3 px-4 text-right font-mono font-semibold text-slate-800 dark:text-slate-200" data-label="LTP (₹)">
                                         ₹{{ number_format($row->ltp, 2) }}
                                     </td>
 
                                     <!-- % Change -->
-                                    <td class="py-3 px-4 text-right font-mono font-bold">
+                                    <td class="py-3 px-4 text-right font-mono font-bold" data-label="% Chg">
                                         @if($row->p_change >= 0)
                                             <span class="text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">
                                                 +{{ number_format($row->p_change, 2) }}%
@@ -236,12 +264,12 @@
                                     </td>
 
                                     <!-- High Price -->
-                                    <td class="py-3 px-4 text-right font-mono text-slate-700 dark:text-slate-300">
+                                    <td class="py-3 px-4 text-right font-mono text-slate-700 dark:text-slate-300" data-label="New 52WH">
                                         ₹{{ number_format($row->high_price, 2) }}
                                     </td>
 
                                     <!-- Streak Badge -->
-                                    <td class="py-3 px-4 text-center">
+                                    <td class="py-3 px-4 text-center" data-label="Consecutive Streak">
                                         @if($row->consecutive_days >= 5)
                                             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold bg-gradient-to-r from-purple-500/15 to-indigo-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">
                                                 🔥 {{ $row->consecutive_days }} Days
@@ -258,7 +286,7 @@
                                     </td>
 
                                     <!-- 30-Day Activity Bar -->
-                                    <td class="py-3 px-4">
+                                    <td class="py-3 px-4" data-label="30-Day Activity">
                                         <div class="flex items-center justify-center space-x-2">
                                             <div class="w-16 bg-slate-200 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
                                                 <div class="h-2 rounded-full {{ $row->total_appearances_30d >= 15 ? 'bg-indigo-500' : ($row->total_appearances_30d >= 7 ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-slate-600') }}"
@@ -269,7 +297,7 @@
                                     </td>
 
                                     <!-- Action: Quick Calculator -->
-                                    <td class="py-3 px-4 text-center">
+                                    <td class="py-3 px-4 text-center" data-label="Action">
                                         <a href="{{ route('risk-calculator.index', ['symbol' => $row->stock->symbol, 'entry' => $row->ltp, 'sl' => round($row->ltp * 0.96, 2)]) }}"
                                            title="Load in Risk Calculator"
                                            class="inline-flex items-center p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-600/10 dark:hover:bg-indigo-600/30 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/20 transition">
@@ -280,15 +308,14 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
+                                <tr data-empty-state>
                                     <td colspan="7" class="py-12 text-center text-slate-500 dark:text-slate-400">
                                         No 52-Week High records match the active filter for this date.
                                     </td>
                                 </tr>
                             @endforelse
                         </tbody>
-                    </table>
-                </div>
+                </x-ui.data-table>
 
                 <!-- Pagination -->
                 @if($records->hasPages())
@@ -301,6 +328,39 @@
 
         <!-- Right Highlight Sidebar (1 Column) -->
         <div class="space-y-6">
+
+            @php
+                $breakoutMixTotal = max(1, $total52whCount);
+                $newBreakoutWidth = round(($new52whCount / $breakoutMixTotal) * 100);
+                $continuingWidth = round(($continuingCount / $breakoutMixTotal) * 100);
+            @endphp
+            <x-ui.chart-container
+                title="Breakout composition"
+                description="New versus continuing 52-week highs for the selected date."
+                :label="'Breakout composition: '.$new52whCount.' new and '.$continuingCount.' continuing'"
+                :chart="['type' => 'doughnut', 'data' => ['labels' => ['New', 'Continuing'], 'datasets' => [['data' => [$new52whCount, $continuingCount], 'backgroundColor' => ['#10b981', '#f59e0b']]]]]"
+            >
+                <div class="space-y-3">
+                    <div class="flex h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" aria-hidden="true">
+                        <div class="bg-emerald-500 transition-all" style="width: {{ $newBreakoutWidth }}%"></div>
+                        <div class="bg-amber-500 transition-all" style="width: {{ $continuingWidth }}%"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                <span class="h-2 w-2 rounded-full bg-emerald-500"></span> New
+                            </span>
+                            <strong class="font-mono tabular-nums text-slate-900 dark:text-white">{{ $new52whCount }}</strong>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                <span class="h-2 w-2 rounded-full bg-amber-500"></span> Continuing
+                            </span>
+                            <strong class="font-mono tabular-nums text-slate-900 dark:text-white">{{ $continuingCount }}</strong>
+                        </div>
+                    </div>
+                </div>
+            </x-ui.chart-container>
             
             <!-- Top Consecutive Momentum Streaks Card -->
             <div class="glass-panel p-4 rounded-2xl">
@@ -362,7 +422,7 @@
                     Market-wide volume breakouts recorded today with 1W & 2W surge multipliers.
                 </p>
                 <div class="mt-3">
-                    <a href="{{ route('volume-gainers.index', ['date' => $selectedDate]) }}" 
+                    <a href="{{ route('volume-gainers.index', ['date' => $selectedDate, 'category' => $category]) }}"
                        class="inline-flex items-center text-xs font-semibold text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300">
                         View Volume Gainers Hub &rarr;
                     </a>

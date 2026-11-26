@@ -2,20 +2,32 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\TradeJournal;
 use App\Models\Stock;
+use App\Models\TradeJournal;
+use App\Services\ArchiveMarketDataService;
+use App\Services\FeatureAccess;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class TradeJournalController extends Controller
 {
     /**
      * Display the Trade Journal dashboard.
      */
-    public function index(Request $request)
+    public function index(Request $request, ArchiveMarketDataService $marketData): View
     {
         $statusFilter = $request->get('status', 'ALL');
+        $validated = $request->validate([
+            'market_category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
+        ]);
+        $marketCategory = $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
 
-        $query = TradeJournal::with('stock');
+        $query = TradeJournal::with('stock.marketIndices');
+
+        if ($marketCategory !== 'ALL') {
+            $query->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($marketCategory));
+        }
 
         if ($statusFilter !== 'ALL') {
             $query->where('status', $statusFilter);
@@ -25,6 +37,21 @@ class TradeJournalController extends Controller
             ->orderBy('id', 'desc')
             ->paginate(20)
             ->withQueryString();
+        $latestQuotes = $marketData->latestQuotesForStockIds(
+            $trades->getCollection()->pluck('stock_id')->all()
+        );
+        foreach ($trades as $trade) {
+            $quote = $latestQuotes->get($trade->stock_id);
+            $trade->setAttribute('market_price', $quote?->price);
+            $trade->setAttribute('market_price_date', $quote?->price_date);
+            $trade->setAttribute('market_price_source', $quote?->source);
+            $trade->setAttribute(
+                'unrealized_pnl',
+                $trade->status === 'OPEN' && $quote !== null
+                    ? round(($quote->price - (float) $trade->entry_price) * $trade->quantity, 2)
+                    : null
+            );
+        }
 
         // Performance Statistics
         $totalTrades = TradeJournal::count();
@@ -39,6 +66,7 @@ class TradeJournalController extends Controller
         $grossProfit = TradeJournal::where('pnl', '>', 0)->sum('pnl');
         $grossLoss = abs(TradeJournal::where('pnl', '<', 0)->sum('pnl'));
         $profitFactor = $grossLoss > 0 ? round($grossProfit / $grossLoss, 2) : ($grossProfit > 0 ? 99.9 : 0.0);
+        $marketCategories = Stock::MARKET_CATEGORIES;
 
         return view('trade_journal.index', compact(
             'trades',
@@ -49,7 +77,9 @@ class TradeJournalController extends Controller
             'winRate',
             'totalPnl',
             'profitFactor',
-            'statusFilter'
+            'statusFilter',
+            'marketCategory',
+            'marketCategories'
         ));
     }
 
@@ -59,7 +89,7 @@ class TradeJournalController extends Controller
     public function store(Request $request)
     {
         $user = auth()->user();
-        if ($user && !$user->isPro()) {
+        if (! app(FeatureAccess::class)->allows('trade_journal_unlimited', $user)) {
             $existingCount = TradeJournal::count();
             if ($existingCount >= 50) {
                 return redirect()->route('pricing.index', ['required_tier' => 'PRO'])
@@ -87,7 +117,7 @@ class TradeJournalController extends Controller
 
         $realizedPnl = null;
         $exitPrice = $validated['exit_price'] ?? null;
-        if (!empty($exitPrice)) {
+        if (! empty($exitPrice)) {
             $realizedPnl = ($exitPrice - $validated['entry_price']) * $validated['quantity'];
         }
 
@@ -124,7 +154,7 @@ class TradeJournalController extends Controller
 
         $exitPrice = $validated['exit_price'] ?? null;
         $realizedPnl = $trade->pnl;
-        if (!empty($exitPrice)) {
+        if (! empty($exitPrice)) {
             $realizedPnl = ($exitPrice - $trade->entry_price) * $trade->quantity;
         }
 
@@ -136,7 +166,7 @@ class TradeJournalController extends Controller
             'notes' => $validated['notes'] ?? $trade->notes,
         ]);
 
-        return redirect()->route('journal.index')->with('success', "Trade updated successfully!");
+        return redirect()->route('journal.index')->with('success', 'Trade updated successfully!');
     }
 
     /**

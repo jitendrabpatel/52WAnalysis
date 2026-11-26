@@ -23,6 +23,9 @@
         </div>
 
         <div class="flex items-center gap-2">
+            <a href="{{ route('admin.features.index') }}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition flex items-center gap-1.5">
+                Feature Access
+            </a>
             <a href="{{ route('admin.export-transactions') }}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200 shadow-sm transition flex items-center gap-1.5">
                 <span>📥</span> Export Transactions CSV
             </a>
@@ -230,8 +233,7 @@
         </div>
 
         <!-- Users Table -->
-        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-            <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+        <x-ui.data-table label="Subscribers" export-name="subscribers">
                 <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-[10px]">
                     <tr>
                         <th class="px-4 py-3 text-left">Trader</th>
@@ -300,8 +302,7 @@
                         </tr>
                     @endforelse
                 </tbody>
-            </table>
-        </div>
+            </x-ui.data-table>
 
         <!-- Pagination -->
         <div class="mt-4">
@@ -319,8 +320,7 @@
             <span class="text-xs font-mono text-slate-500">Showing last {{ $recentPayments->count() }} transactions</span>
         </div>
 
-        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-            <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+        <x-ui.data-table label="Payment transactions" export-name="payment-transactions">
                 <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-[10px]">
                     <tr>
                         <th class="px-4 py-3 text-left">Payment ID</th>
@@ -370,8 +370,7 @@
                         </tr>
                     @endforelse
                 </tbody>
-            </table>
-        </div>
+            </x-ui.data-table>
     </div>
 </div>
 

@@ -19,7 +19,7 @@
 
         <!-- CSV Export & Quick Actions -->
         <div class="flex items-center gap-2">
-            <a href="{{ route('re-emergence.export', ['tab' => $tab, 'source' => $sourceFilter, 'date' => $selectedDate]) }}" 
+            <a href="{{ route('re-emergence.export', ['tab' => $tab, 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory]) }}"
                class="inline-flex items-center px-3.5 py-2 text-xs font-bold rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-600/20 transition shadow-sm">
                 <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -33,7 +33,7 @@
     <div class="border-b border-slate-200 dark:border-slate-800">
         <nav class="flex flex-wrap space-x-2 sm:space-x-4 -mb-px">
             <!-- Facility 1: >5 Sessions Re-Emergence -->
-            <a href="{{ route('re-emergence.index', ['tab' => '5', 'source' => $sourceFilter, 'date' => $selectedDate]) }}" 
+            <a href="{{ route('re-emergence.index', ['tab' => '5', 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory]) }}"
                class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '5' ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50/30 dark:bg-indigo-950/20 rounded-t-xl' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                 <span class="text-base">🕒</span>
                 <span>1. &gt;5 Sessions Re-Emergence</span>
@@ -43,7 +43,7 @@
             </a>
 
             <!-- Facility 2: >10 Sessions Re-Emergence -->
-            <a href="{{ route('re-emergence.index', ['tab' => '10', 'source' => $sourceFilter, 'date' => $selectedDate]) }}" 
+            <a href="{{ route('re-emergence.index', ['tab' => '10', 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory]) }}"
                class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '10' ? 'border-amber-500 text-amber-600 dark:text-amber-400 bg-amber-50/30 dark:bg-amber-950/20 rounded-t-xl' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                 <span class="text-base">📅</span>
                 <span>2. &gt;10 Sessions Re-Emergence</span>
@@ -53,7 +53,7 @@
             </a>
 
             <!-- Facility 3: >15 Sessions Re-Emergence -->
-            <a href="{{ route('re-emergence.index', ['tab' => '15', 'source' => $sourceFilter, 'date' => $selectedDate]) }}" 
+            <a href="{{ route('re-emergence.index', ['tab' => '15', 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory]) }}"
                class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '15' ? 'border-rose-500 text-rose-600 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/20 rounded-t-xl' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                 <span class="text-base">🚀</span>
                 <span>3. &gt;15 Sessions Re-Emergence</span>
@@ -106,6 +106,13 @@
         <form method="GET" action="{{ route('re-emergence.index') }}" class="flex flex-wrap items-center gap-3 w-full md:w-auto">
             <input type="hidden" name="tab" value="{{ $tab }}">
 
+            <select name="market_category" onchange="this.form.submit()"
+                    class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-900 dark:text-white">
+                @foreach($marketCategories as $key => $label)
+                    <option value="{{ $key }}" {{ $marketCategory === $key ? 'selected' : '' }}>{{ $label }}</option>
+                @endforeach
+            </select>
+
             <!-- Source Filter (All / 52WH / VG) -->
             <div class="flex items-center space-x-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
                 <button type="submit" name="source" value="ALL" 
@@ -138,7 +145,7 @@
 
         <!-- Live In-Table Search Input -->
         <div class="relative w-full md:w-64">
-            <input type="text" id="reemergence-search" placeholder="Search symbol or company..."
+            <input type="text" id="reemergence-search" data-instrument-suggestions="stock" placeholder="Search symbol or company..."
                    oninput="filterReemergenceTable(this.value)"
                    class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 pl-9 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
             <svg class="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -149,8 +156,7 @@
 
     <!-- Re-Emergence Stocks Table -->
     <div class="glass-panel rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xl">
-        <div class="overflow-x-auto custom-scrollbar max-h-[750px]">
-            <table class="w-full text-left border-collapse text-xs" id="reemergence-table">
+        <x-ui.data-table label="Re-emergence candidates" export-name="re-emergence-candidates">
                 <thead class="sticky top-0 z-20 shadow-md">
                     <tr class="bg-slate-900 text-white uppercase text-[11px] font-bold tracking-wider divide-x divide-slate-800">
                         <th class="py-3 px-3 text-center">#</th>
@@ -204,6 +210,8 @@
                                     <div class="font-black text-slate-900 dark:text-white font-mono text-sm tracking-tight">
                                         {{ $row['symbol'] }}
                                     </div>
+                                    <span class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">{{ $row['market_category'] }}</span>
+                                    <x-index-membership-hint :indices="$row['index_names'] ?? []" />
                                     <div class="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-0.5">
                                         {{ $row['sector'] }}
                                     </div>
@@ -272,8 +280,7 @@
                         @endforeach
                     @endif
                 </tbody>
-            </table>
-        </div>
+            </x-ui.data-table>
     </div>
 
 </div>

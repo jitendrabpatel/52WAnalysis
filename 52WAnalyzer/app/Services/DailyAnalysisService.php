@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
-use App\Models\Stock;
 use App\Models\Daily52wHigh;
-use App\Models\DailyVolumeGainer;
 use App\Models\DailySummary;
-use App\Models\OhlcvBar;
+use App\Models\DailyVolumeGainer;
 use App\Models\DataArchive;
+use App\Models\OhlcvBar;
+use App\Models\Stock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -31,17 +31,20 @@ class DailyAnalysisService
      */
     public function runDailyAnalysis(?string $tradeDate = null, array $options = []): array
     {
-        $force = !empty($options['force']);
+        $force = ! empty($options['force']);
+        $cumulative = ! empty($options['cumulative']);
+        $intradayOnly = ! empty($options['intraday_only']);
 
-        if (!$tradeDate) {
+        if (! $tradeDate) {
             $tradeDate = $this->calendar->getLatestTradingDay();
-        } elseif (!$force && !$this->calendar->isTradingDay($tradeDate)) {
+        } elseif (! $force && ! $this->calendar->isTradingDay($tradeDate)) {
             $reason = $this->calendar->getNonTradingReason($tradeDate);
             $latestTradingDay = $this->calendar->getLatestTradingDay($tradeDate);
 
             // If the latest actual trading day is already processed, do not duplicate
             if (Daily52wHigh::where('trade_date', $latestTradingDay)->exists()) {
                 Log::info("Daily analysis skipped for non-trading date {$tradeDate} ({$reason}). Latest session {$latestTradingDay} is already in DB.");
+
                 return [
                     'trade_date' => $latestTradingDay,
                     '52wh_count' => Daily52wHigh::where('trade_date', $latestTradingDay)->count(),
@@ -67,8 +70,10 @@ class DailyAnalysisService
         $result = [
             'trade_date' => $tradeDate,
             '52wh_count' => 0,
+            'current_52wh_count' => 0,
             '52wh_new' => 0,
             'vg_count' => 0,
+            'current_vg_count' => 0,
             'bhavcopy_bars' => 0,
             'market_wide_vg' => 0,
             'archive_saved' => false,
@@ -83,9 +88,10 @@ class DailyAnalysisService
         $raw52whRows = $res52wh['data'];
         $raw52whJson = $res52wh['raw'];
 
-        if (!empty($raw52whRows)) {
+        if (! empty($raw52whRows)) {
             $count52wh = $this->process52WeekHighs($raw52whRows, $tradeDate);
             $result['52wh_count'] = $count52wh;
+            $result['current_52wh_count'] = $count52wh;
             $result['messages'][] = "Ingested {$count52wh} 52-Week High stocks.";
         } else {
             $msg = $res52wh['error'] ?: 'NSE returned empty 52WH data (possible holiday or off-market hours).';
@@ -100,9 +106,10 @@ class DailyAnalysisService
         $rawVgRows = $resVg['data'];
         $rawVgJson = $resVg['raw'];
 
-        if (!empty($rawVgRows)) {
+        if (! empty($rawVgRows)) {
             $countVg = $this->vgService->ingestLiveSnapshot($rawVgRows, $tradeDate);
             $result['vg_count'] = $countVg;
+            $result['current_vg_count'] = $countVg;
             $result['messages'][] = "Ingested {$countVg} live Volume Gainer stocks from NSE.";
         } else {
             $msg = $resVg['error'] ?: 'NSE returned empty Volume Gainers data.';
@@ -110,36 +117,41 @@ class DailyAnalysisService
             $result['messages'][] = $msg;
         }
 
-        // -------------------------------------------------------------
-        // Step 3: Bhavcopy & Market-Wide Volume Gainers
-        // -------------------------------------------------------------
-        $resBhav = $this->scraper->fetchBhavcopy($tradeDate);
-        $rawBhavCsv = $resBhav['csv'];
-
-        if (!empty($rawBhavCsv)) {
-            $parsedBars = $this->scraper->parseBhavcopyCsv($rawBhavCsv);
-            $ingestedBars = $this->ingestBhavcopyBars($parsedBars, $tradeDate);
-            $result['bhavcopy_bars'] = $ingestedBars;
-            $result['messages'][] = "Ingested {$ingestedBars} OHLCV bars from Bhavcopy.";
-
-            // Compute market-wide volume gainers from OHLCV bars (breaks the 25 limit!)
-            $mwCount = $this->vgService->computeMarketWideVolumeGainers($tradeDate);
-            $result['market_wide_vg'] = $mwCount;
-            $result['messages'][] = "Market-wide scan identified {$mwCount} volume breakouts (>= 1.5x rolling avg).";
+        $rawBhavCsv = null;
+        if ($intradayOnly) {
+            $result['messages'][] = 'Bhavcopy processing skipped for the intraday snapshot.';
         } else {
-            // Check if ohlcv_bars already exist for today (e.g. from prior runs or preloaded data)
-            $existingBars = OhlcvBar::where('bar_date', $tradeDate)->count();
-            if ($existingBars > 0) {
+            // -------------------------------------------------------------
+            // Step 3: Bhavcopy & Market-Wide Volume Gainers
+            // -------------------------------------------------------------
+            $resBhav = $this->scraper->fetchBhavcopy($tradeDate);
+            $rawBhavCsv = $resBhav['csv'];
+
+            if (! empty($rawBhavCsv)) {
+                $parsedBars = $this->scraper->parseBhavcopyCsv($rawBhavCsv);
+                $ingestedBars = $this->ingestBhavcopyBars($parsedBars, $tradeDate);
+                $result['bhavcopy_bars'] = $ingestedBars;
+                $result['messages'][] = "Ingested {$ingestedBars} OHLCV bars from Bhavcopy.";
+
+                // Compute market-wide volume gainers from OHLCV bars (breaks the 25 limit!)
                 $mwCount = $this->vgService->computeMarketWideVolumeGainers($tradeDate);
                 $result['market_wide_vg'] = $mwCount;
-                $result['messages'][] = "Market-wide scan from existing bars identified {$mwCount} volume breakouts.";
+                $result['messages'][] = "Market-wide scan identified {$mwCount} volume breakouts (>= 1.5x rolling avg).";
             } else {
-                $result['messages'][] = "Bhavcopy not available yet for {$tradeDate}; market-wide scan skipped.";
+                // Check if ohlcv_bars already exist for today (e.g. from prior runs or preloaded data)
+                $existingBars = OhlcvBar::where('bar_date', $tradeDate)->count();
+                if ($existingBars > 0) {
+                    $mwCount = $this->vgService->computeMarketWideVolumeGainers($tradeDate);
+                    $result['market_wide_vg'] = $mwCount;
+                    $result['messages'][] = "Market-wide scan from existing bars identified {$mwCount} volume breakouts.";
+                } else {
+                    $result['messages'][] = "Bhavcopy not available yet for {$tradeDate}; market-wide scan skipped.";
+                }
             }
         }
 
         // Total volume gainers count for today after live + market-wide
-        $result['vg_count'] = DailyVolumeGainer::where('trade_date', $tradeDate)->count();
+        $result['vg_count'] = DailyVolumeGainer::whereDate('trade_date', $tradeDate)->count();
 
         // -------------------------------------------------------------
         // Step 4: Compute Daily Summaries (52WH & VG)
@@ -152,6 +164,25 @@ class DailyAnalysisService
         // -------------------------------------------------------------
         // Step 5: Save Archive
         // -------------------------------------------------------------
+        if ($cumulative) {
+            if ($raw52whJson) {
+                $raw52whJson = $this->archiveService->mergeSnapshotJson(
+                    $this->archiveService->getRawContent($tradeDate, '52wh'),
+                    $raw52whJson
+                );
+            }
+            if ($rawVgJson) {
+                $rawVgJson = $this->archiveService->mergeSnapshotJson(
+                    $this->archiveService->getRawContent($tradeDate, 'vg'),
+                    $rawVgJson
+                );
+            }
+
+            $result['52wh_count'] = Daily52wHigh::whereDate('trade_date', $tradeDate)->count();
+            $result['vg_count'] = DailyVolumeGainer::whereDate('trade_date', $tradeDate)->count();
+            $result['messages'][] = 'Cumulative intraday snapshot preserved all symbols seen so far today.';
+        }
+
         $archiveStatus = ($result['52wh_count'] > 0 || $result['vg_count'] > 0) ? 'COMPLETE' : 'PARTIAL';
         $archive = $this->archiveService->archiveDay(
             tradeDate: $tradeDate,
@@ -164,11 +195,55 @@ class DailyAnalysisService
             notes: implode(' | ', $result['messages'])
         );
 
-        $result['archive_saved'] = (bool)$archive;
+        $result['archive_saved'] = (bool) $archive;
         $result['status'] = $archiveStatus;
 
         Log::info("Completed daily analysis pipeline for {$tradeDate}. 52WH: {$result['52wh_count']}, VG: {$result['vg_count']}");
+
         return $result;
+    }
+
+    /**
+     * Import a previously downloaded 52-week-high and volume-gainer archive.
+     *
+     * @param  list<array<string, mixed>>  $rows52wh
+     * @param  list<array<string, mixed>>  $rowsVg
+     * @return array{trade_date: string, 52wh_count: int, vg_count: int}
+     */
+    public function importArchiveSnapshot(
+        string $tradeDate,
+        array $rows52wh,
+        string $raw52whJson,
+        array $rowsVg,
+        string $rawVgJson
+    ): array {
+        return DB::transaction(function () use ($tradeDate, $rows52wh, $raw52whJson, $rowsVg, $rawVgJson): array {
+            Daily52wHigh::whereDate('trade_date', $tradeDate)->delete();
+            DailyVolumeGainer::whereDate('trade_date', $tradeDate)->delete();
+
+            $count52wh = $this->process52WeekHighs($rows52wh, $tradeDate);
+            $countVg = $this->importArchivedVolumeGainers($rowsVg, $tradeDate);
+
+            $this->deriveDailySummary($tradeDate, '52WH');
+            $this->deriveDailySummary($tradeDate, 'VG');
+
+            $status = ($count52wh > 0 || $countVg > 0) ? 'COMPLETE' : 'PARTIAL';
+            $this->archiveService->archiveDay(
+                tradeDate: $tradeDate,
+                raw52whJson: $raw52whJson,
+                rawVgJson: $rawVgJson,
+                total52wh: $count52wh,
+                totalVg: $countVg,
+                status: $status,
+                notes: 'Imported 52-week-high and volume-gainer JSON archive.'
+            );
+
+            return [
+                'trade_date' => $tradeDate,
+                '52wh_count' => $count52wh,
+                'vg_count' => $countVg,
+            ];
+        });
     }
 
     /**
@@ -200,20 +275,14 @@ class DailyAnalysisService
         $count = 0;
         foreach ($rows as $row) {
             $symbol = strtoupper(trim($row['symbol'] ?? ''));
-            if (empty($symbol)) continue;
+            if (empty($symbol)) {
+                continue;
+            }
 
             $company = trim($row['comapnyName'] ?? $row['companyName'] ?? $row['company'] ?? '');
             $series = strtoupper(trim($row['series'] ?? 'EQ'));
-            $assetClass = $this->mapSeriesToAssetClass($series);
-
-            $stock = Stock::firstOrCreate(
-                ['symbol' => $symbol],
-                [
-                    'company_name' => $company ?: null,
-                    'series' => $series,
-                    'asset_class' => $assetClass,
-                ]
-            );
+            $stock = Stock::firstOrNew(['symbol' => $symbol]);
+            $stock->updateListingDetails($series, $company !== '' ? $company : null);
 
             // Calculate streak
             $consecutive = isset($prevStreaks[$stock->id]) ? ($prevStreaks[$stock->id] + 1) : 1;
@@ -222,41 +291,107 @@ class DailyAnalysisService
             // Calculate 30-day appearances
             $appearances30d = Daily52wHigh::where('stock_id', $stock->id)
                 ->whereIn('trade_date', $last30Dates)
-                ->where('trade_date', '!=', $tradeDate)
+                ->whereDate('trade_date', '!=', $tradeDate)
                 ->count() + 1;
 
-            $ltp = isset($row['ltp']) ? (float)$row['ltp'] : null;
-            $high = isset($row['new52WHL']) ? (float)$row['new52WHL'] : (isset($row['high']) ? (float)$row['high'] : null);
-            $prevClose = isset($row['prevClose']) ? (float)$row['prevClose'] : null;
-            $change = isset($row['change']) ? (float)$row['change'] : null;
-            $pChange = isset($row['pChange']) ? (float)$row['pChange'] : null;
-            $prev52WHL = isset($row['prev52WHL']) ? (float)$row['prev52WHL'] : null;
+            $ltp = isset($row['ltp']) ? (float) $row['ltp'] : null;
+            $high = isset($row['new52WHL']) ? (float) $row['new52WHL'] : (isset($row['high']) ? (float) $row['high'] : null);
+            $prevClose = isset($row['prevClose']) ? (float) $row['prevClose'] : null;
+            $change = isset($row['change']) ? (float) $row['change'] : null;
+            $pChange = isset($row['pChange']) ? (float) $row['pChange'] : null;
+            $prev52WHL = isset($row['prev52WHL']) ? (float) $row['prev52WHL'] : null;
             $prev52WDate = null;
-            if (!empty($row['prevHLDate'])) {
+            if (! empty($row['prevHLDate'])) {
                 try {
-                    $d = date_create((string)$row['prevHLDate']);
+                    $d = date_create((string) $row['prevHLDate']);
                     if ($d instanceof \DateTimeInterface) {
                         $prev52WDate = $d->format('Y-m-d');
                     }
-                } catch (\Throwable) {}
+                } catch (\Throwable) {
+                }
             }
 
-            Daily52wHigh::updateOrCreate(
+            $attributes = [
+                'ltp' => $ltp,
+                'high_price' => $high ?: $ltp,
+                'prev_close' => $prevClose,
+                'change_val' => $change,
+                'p_change' => $pChange,
+                'prev_52w_high' => $prev52WHL,
+                'prev_52w_date' => $prev52WDate,
+                'consecutive_days' => $consecutive,
+                'total_appearances_30d' => $appearances30d,
+                'is_new' => $isNew,
+            ];
+            $dailyHigh = Daily52wHigh::where('stock_id', $stock->id)
+                ->whereDate('trade_date', $tradeDate)
+                ->first();
+
+            if ($dailyHigh) {
+                $dailyHigh->fill($attributes)->save();
+            } else {
+                Daily52wHigh::create([
+                    'stock_id' => $stock->id,
+                    'trade_date' => $tradeDate,
+                    ...$attributes,
+                ]);
+            }
+
+            $count++;
+        }
+
+        return $count;
+    }
+
+    /**
+     * Import a historical volume snapshot without incrementing live intraday session counts.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    protected function importArchivedVolumeGainers(array $rows, string $tradeDate): int
+    {
+        $count = 0;
+
+        foreach ($rows as $row) {
+            $symbol = strtoupper(trim((string) ($row['symbol'] ?? '')));
+            if ($symbol === '') {
+                continue;
+            }
+
+            $company = trim((string) ($row['companyName'] ?? $row['company'] ?? ''));
+            $stock = Stock::firstOrNew(['symbol' => $symbol]);
+            $series = trim((string) ($row['series'] ?? $stock->series ?? 'EQ'));
+            $stock->updateListingDetails($series, $company !== '' ? $company : null);
+
+            $confidence = (string) ($row['confidence'] ?? '★');
+            $sessionsSeen = match ($confidence) {
+                '★★' => 2,
+                '★★★' => 3,
+                default => 1,
+            };
+
+            DailyVolumeGainer::updateOrCreate(
                 [
                     'stock_id' => $stock->id,
                     'trade_date' => $tradeDate,
                 ],
                 [
-                    'ltp' => $ltp,
-                    'high_price' => $high ?: $ltp,
-                    'prev_close' => $prevClose,
-                    'change_val' => $change,
-                    'p_change' => $pChange,
-                    'prev_52w_high' => $prev52WHL,
-                    'prev_52w_date' => $prev52WDate,
-                    'consecutive_days' => $consecutive,
-                    'total_appearances_30d' => $appearances30d,
-                    'is_new' => $isNew,
+                    'volume' => isset($row['volume']) ? (int) $row['volume'] : null,
+                    'week1_avg_volume' => isset($row['week1AvgVolume']) ? (int) $row['week1AvgVolume'] : null,
+                    'week1_change' => isset($row['week1volChange'])
+                        ? (float) $row['week1volChange']
+                        : (isset($row['week1Change']) ? (float) $row['week1Change'] : null),
+                    'week2_avg_volume' => isset($row['week2AvgVolume']) ? (int) $row['week2AvgVolume'] : null,
+                    'week2_change' => isset($row['week2volChange'])
+                        ? (float) $row['week2volChange']
+                        : (isset($row['week2Change']) ? (float) $row['week2Change'] : null),
+                    'ltp' => isset($row['ltp']) ? (float) $row['ltp'] : null,
+                    'p_change' => isset($row['pChange']) ? (float) $row['pChange'] : null,
+                    'turnover_lakhs' => isset($row['turnover'])
+                        ? (float) $row['turnover']
+                        : (isset($row['turnoverLakhs']) ? (float) $row['turnoverLakhs'] : null),
+                    'sessions_seen' => $sessionsSeen,
+                    'confidence' => $confidence,
                 ]
             );
 
@@ -277,10 +412,8 @@ class DailyAnalysisService
         foreach ($chunks as $chunk) {
             foreach ($chunk as $b) {
                 $symbol = $b['symbol'];
-                $stock = Stock::firstOrCreate(
-                    ['symbol' => $symbol],
-                    ['series' => $b['series'], 'asset_class' => 'EQUITY']
-                );
+                $stock = Stock::firstOrNew(['symbol' => $symbol]);
+                $stock->updateListingDetails($b['series'] ?? 'EQ', $stock->company_name);
 
                 OhlcvBar::updateOrCreate(
                     [
@@ -326,7 +459,7 @@ class DailyAnalysisService
                 ->first();
 
             $topStock = $topRecord ? "{$topRecord->stock->symbol} ({$topRecord->consecutive_days})" : null;
-            $topScore = $topRecord ? (float)$topRecord->consecutive_days : null;
+            $topScore = $topRecord ? (float) $topRecord->consecutive_days : null;
         } else {
             $todayStockIds = DailyVolumeGainer::where('trade_date', $tradeDate)
                 ->pluck('stock_id')
@@ -344,7 +477,7 @@ class DailyAnalysisService
                 ->first();
 
             $topStock = $topRecord ? "{$topRecord->stock->symbol} ({$topRecord->week1_change}x)" : null;
-            $topScore = $topRecord ? (float)$topRecord->week1_change : null;
+            $topScore = $topRecord ? (float) $topRecord->week1_change : null;
         }
 
         if (empty($todayStockIds) && empty($prevStockIds)) {
@@ -366,40 +499,34 @@ class DailyAnalysisService
 
         $droppedCount = 0;
         foreach ($prevStockIds as $id) {
-            if (!isset($todaySet[$id])) {
+            if (! isset($todaySet[$id])) {
                 $droppedCount++;
             }
         }
 
-        return DailySummary::updateOrCreate(
-            [
-                'trade_date' => $tradeDate,
-                'category' => $category,
-            ],
-            [
-                'total_count' => count($todayStockIds),
-                'new_count' => $newCount,
-                'repeated_count' => $repeatedCount,
-                'dropped_count' => $droppedCount,
-                'top_stock' => $topStock,
-                'top_score' => $topScore,
-            ]
-        );
-    }
+        $attributes = [
+            'total_count' => count($todayStockIds),
+            'new_count' => $newCount,
+            'repeated_count' => $repeatedCount,
+            'dropped_count' => $droppedCount,
+            'top_stock' => $topStock,
+            'top_score' => $topScore,
+        ];
+        $summary = DailySummary::query()
+            ->whereDate('trade_date', $tradeDate)
+            ->where('category', $category)
+            ->first();
 
-    /**
-     * Map NSE Series code to Asset Class.
-     */
-    protected function mapSeriesToAssetClass(string $series): string
-    {
-        return match (strtoupper($series)) {
-            'EQ', 'BE', 'SM', 'BZ' => 'EQUITY',
-            'ETF', 'GS' => 'ETF',
-            'SGB' => 'SGB',
-            'MF' => 'MF',
-            'IV' => 'INVIT',
-            'RE' => 'REIT',
-            default => 'EQUITY',
-        };
+        if ($summary) {
+            $summary->fill($attributes)->save();
+
+            return $summary;
+        }
+
+        return DailySummary::create([
+            'trade_date' => $tradeDate,
+            'category' => $category,
+            ...$attributes,
+        ]);
     }
 }

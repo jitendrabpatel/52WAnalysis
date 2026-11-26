@@ -2,9 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Stock;
 use App\Models\DailyVolumeGainer;
-use App\Models\OhlcvBar;
+use App\Models\Stock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -20,16 +19,17 @@ class VolumeGainersService
 
         foreach ($rawRows as $row) {
             $symbol = strtoupper(trim($row['symbol'] ?? ''));
-            if (empty($symbol)) continue;
+            if (empty($symbol)) {
+                continue;
+            }
 
             $company = trim($row['companyName'] ?? $row['company'] ?? '');
-            $stock = Stock::firstOrCreate(
-                ['symbol' => $symbol],
-                ['company_name' => $company ?: null, 'series' => 'EQ', 'asset_class' => 'EQUITY']
-            );
+            $stock = Stock::firstOrNew(['symbol' => $symbol]);
+            $series = trim((string) ($row['series'] ?? $stock->series ?? 'EQ'));
+            $stock->updateListingDetails($series, $company !== '' ? $company : null);
 
             $existing = DailyVolumeGainer::where('stock_id', $stock->id)
-                ->where('trade_date', $tradeDate)
+                ->whereDate('trade_date', $tradeDate)
                 ->first();
 
             $sessions = $existing ? ($existing->sessions_seen + 1) : 1;
@@ -39,33 +39,37 @@ class VolumeGainersService
                 default => '★',
             };
 
-            $vol = isset($row['volume']) ? (int)$row['volume'] : null;
-            $w1Avg = isset($row['week1AvgVolume']) ? (int)$row['week1AvgVolume'] : null;
-            $w1Chg = isset($row['week1volChange']) ? (float)$row['week1volChange'] : null;
-            $w2Avg = isset($row['week2AvgVolume']) ? (int)$row['week2AvgVolume'] : null;
-            $w2Chg = isset($row['week2volChange']) ? (float)$row['week2volChange'] : null;
-            $ltp = isset($row['ltp']) ? (float)$row['ltp'] : null;
-            $pChg = isset($row['pChange']) ? (float)$row['pChange'] : null;
-            $turnover = isset($row['turnover']) ? (float)$row['turnover'] : null;
+            $vol = isset($row['volume']) ? (int) $row['volume'] : null;
+            $w1Avg = isset($row['week1AvgVolume']) ? (int) $row['week1AvgVolume'] : null;
+            $w1Chg = isset($row['week1volChange']) ? (float) $row['week1volChange'] : null;
+            $w2Avg = isset($row['week2AvgVolume']) ? (int) $row['week2AvgVolume'] : null;
+            $w2Chg = isset($row['week2volChange']) ? (float) $row['week2volChange'] : null;
+            $ltp = isset($row['ltp']) ? (float) $row['ltp'] : null;
+            $pChg = isset($row['pChange']) ? (float) $row['pChange'] : null;
+            $turnover = isset($row['turnover']) ? (float) $row['turnover'] : null;
 
-            DailyVolumeGainer::updateOrCreate(
-                [
+            $attributes = [
+                'volume' => $vol ?: $existing?->volume,
+                'week1_avg_volume' => $w1Avg ?: $existing?->week1_avg_volume,
+                'week1_change' => $w1Chg ?: $existing?->week1_change,
+                'week2_avg_volume' => $w2Avg ?: $existing?->week2_avg_volume,
+                'week2_change' => $w2Chg ?: $existing?->week2_change,
+                'ltp' => $ltp ?: $existing?->ltp,
+                'p_change' => $pChg ?: $existing?->p_change,
+                'turnover_lakhs' => $turnover ?: $existing?->turnover_lakhs,
+                'sessions_seen' => $sessions,
+                'confidence' => $confidence,
+            ];
+
+            if ($existing) {
+                $existing->fill($attributes)->save();
+            } else {
+                DailyVolumeGainer::create([
                     'stock_id' => $stock->id,
                     'trade_date' => $tradeDate,
-                ],
-                [
-                    'volume' => $vol ?: $existing?->volume,
-                    'week1_avg_volume' => $w1Avg ?: $existing?->week1_avg_volume,
-                    'week1_change' => $w1Chg ?: $existing?->week1_change,
-                    'week2_avg_volume' => $w2Avg ?: $existing?->week2_avg_volume,
-                    'week2_change' => $w2Chg ?: $existing?->week2_change,
-                    'ltp' => $ltp ?: $existing?->ltp,
-                    'p_change' => $pChg ?: $existing?->p_change,
-                    'turnover_lakhs' => $turnover ?: $existing?->turnover_lakhs,
-                    'sessions_seen' => $sessions,
-                    'confidence' => $confidence,
-                ]
-            );
+                    ...$attributes,
+                ]);
+            }
 
             $count++;
         }
@@ -84,7 +88,7 @@ class VolumeGainersService
         int $minVolume = 20000
     ): int {
         // Query today's bars and join with rolling 5-day (1W) and 10-day (2W) average volumes
-        $sql = "
+        $sql = '
             SELECT 
                 b.stock_id,
                 b.close AS ltp,
@@ -137,7 +141,7 @@ class VolumeGainersService
               AND b.volume >= ?
               AND (w1.avg_vol_5d > 0 AND (b.volume / w1.avg_vol_5d) >= ?)
             ORDER BY week1_change DESC
-        ";
+        ';
 
         $rows = DB::select($sql, [
             $tradeDate,
@@ -150,31 +154,36 @@ class VolumeGainersService
         $count = 0;
         foreach ($rows as $row) {
             $existing = DailyVolumeGainer::where('stock_id', $row->stock_id)
-                ->where('trade_date', $tradeDate)
+                ->whereDate('trade_date', $tradeDate)
                 ->first();
 
-            DailyVolumeGainer::updateOrCreate(
-                [
+            $attributes = [
+                'volume' => $row->volume,
+                'week1_avg_volume' => $row->week1_avg_volume,
+                'week1_change' => $row->week1_change,
+                'week2_avg_volume' => $row->week2_avg_volume,
+                'week2_change' => $row->week2_change,
+                'ltp' => $row->ltp,
+                'turnover_lakhs' => $row->turnover_lakhs,
+                'sessions_seen' => $existing ? $existing->sessions_seen : 1,
+                'confidence' => $existing ? $existing->confidence : '★',
+            ];
+
+            if ($existing) {
+                $existing->fill($attributes)->save();
+            } else {
+                DailyVolumeGainer::create([
                     'stock_id' => $row->stock_id,
                     'trade_date' => $tradeDate,
-                ],
-                [
-                    'volume' => $row->volume,
-                    'week1_avg_volume' => $row->week1_avg_volume,
-                    'week1_change' => $row->week1_change,
-                    'week2_avg_volume' => $row->week2_avg_volume,
-                    'week2_change' => $row->week2_change,
-                    'ltp' => $row->ltp,
-                    'turnover_lakhs' => $row->turnover_lakhs,
-                    'sessions_seen' => $existing ? $existing->sessions_seen : 1,
-                    'confidence' => $existing ? $existing->confidence : '★',
-                ]
-            );
+                    ...$attributes,
+                ]);
+            }
 
             $count++;
         }
 
         Log::info("Market-wide volume gainer computation for {$tradeDate}: identified {$count} stocks with >= {$minMultiplier}x volume.");
+
         return $count;
     }
 }

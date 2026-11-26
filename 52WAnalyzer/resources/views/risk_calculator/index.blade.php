@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Live Interactive Risk Calculator - InvestingIQ')
+@section('title', 'Archive-Assisted Risk Calculator - InvestingIQ')
 
 @section('content')
 <div class="space-y-6">
@@ -13,7 +13,7 @@
             </div>
             <h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Interactive Position Size & Risk Calculator</h1>
             <p class="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
-                Replaces the static ₹5L single-row template from Excel. Dynamically computes the exact number of shares to buy so that you never risk more than your predefined loss percentage.
+                Calculate position size from your account risk. Candidate prices come from the latest imported JSON archive, not a live quote feed; confirm prices and stops before trading.
             </p>
         </div>
 
@@ -28,18 +28,35 @@
     @if($topCandidates->isNotEmpty())
         <div class="glass-panel p-4 rounded-2xl">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block mb-2.5">
-                ⚡ Quick Load from Top Trade Candidates:
+                ⚡ Quick Load from Latest JSON Archive Signals:
             </span>
+            <form method="GET" action="{{ route('risk-calculator.index') }}" class="mb-3 flex flex-wrap items-end gap-2">
+                @if($symbol !== '')
+                    <input type="hidden" name="symbol" value="{{ $symbol }}">
+                @endif
+                <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Market category
+                    <select name="market_category" class="mt-1 block bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
+                        @foreach($marketCategories as $key => $label)
+                            <option value="{{ $key }}" {{ $marketCategory === $key ? 'selected' : '' }}>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <button type="submit" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Filter candidates</button>
+            </form>
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
                 @foreach($topCandidates as $tc)
                     <button type="button" 
-                            onclick="loadCandidate('{{ $tc->stock->symbol }}', {{ $tc->entry_price }}, {{ $tc->stop_loss }}, {{ $tc->target_price_2r }})"
+                            onclick="loadCandidate('{{ $tc->stock->symbol }}', {{ $tc->entry_price }}, {{ $tc->stop_loss }}, {{ $tc->target_2r }})"
                             class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-indigo-50 dark:hover:bg-indigo-600/20 border border-slate-200 dark:border-slate-700/60 hover:border-indigo-300 dark:hover:border-indigo-500/40 text-left transition group shadow-sm">
                         <div class="flex items-center justify-between">
                             <span class="font-bold text-slate-900 dark:text-white font-mono text-xs group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{{ $tc->stock->symbol }}</span>
-                            <span class="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">{{ number_format($tc->setup_score, 0) }}pts</span>
+                            <span class="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">{{ $tc->source_type === 'BOTH' ? 'CONFLUENCE' : 'ARCHIVE' }}</span>
                         </div>
+                        <div class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">{{ $tc->stock->marketCategoryLabel() }}</div>
+                        <x-index-membership-hint :indices="$tc->stock->marketIndices" />
                         <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">₹{{ number_format($tc->entry_price, 1) }} / SL ₹{{ number_format($tc->stop_loss, 1) }}</div>
+                        <div class="text-[10px] text-slate-400 mt-1">{{ $tc->source_label }} · {{ $tc->archive_date }}</div>
                     </button>
                 @endforeach
             </div>
@@ -101,8 +118,14 @@
             <!-- Stock Symbol -->
             <div class="space-y-1">
                 <label class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Stock Symbol</label>
-                <input type="text" id="input-symbol" value="{{ $symbol ?: 'RELIANCE' }}" placeholder="e.g. TRENT, CDSL"
+                <input type="text" id="input-symbol" value="{{ $symbol ?: 'RELIANCE' }}" data-instrument-suggestions="stock" placeholder="e.g. TRENT, CDSL"
                        class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white font-mono text-base font-extrabold uppercase focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+                @if($quotePrice !== null && $quoteDate)
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Latest saved quote: ₹{{ number_format($quotePrice, 2) }} · {{ $quoteDate }} · {{ $quoteSource }}</p>
+                @endif
+                @if($stock)
+                    <x-index-membership-hint :indices="$stock->marketIndices" />
+                @endif
             </div>
 
             <!-- Entry Price -->
@@ -128,7 +151,7 @@
                     <label class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Target Price (₹)</label>
                     <span id="label-rr-badge" class="text-xs font-mono font-bold text-amber-600 dark:text-amber-400"></span>
                 </div>
-                <input type="number" id="input-target" value="{{ round($entry + (($entry - $sl) * 2), 2) }}" step="0.05" min="0.1"
+                <input type="number" id="input-target" value="{{ $target }}" step="0.05" min="0.1"
                        class="w-full bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-900/60 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white font-mono text-base font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm">
             </div>
         </div>

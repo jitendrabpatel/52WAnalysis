@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\CheckSubscriptionTier;
+use App\Http\Middleware\EnsureFeatureEnabled;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,7 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'check.tier' => \App\Http\Middleware\CheckSubscriptionTier::class,
+            'check.tier' => CheckSubscriptionTier::class,
+            'feature' => EnsureFeatureEnabled::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

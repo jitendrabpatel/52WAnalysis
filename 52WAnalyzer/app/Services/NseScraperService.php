@@ -2,15 +2,17 @@
 
 namespace App\Services;
 
+use App\Models\Stock;
 use GuzzleHttp\Client;
 use GuzzleHttp\Cookie\CookieJar;
-use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Support\Facades\Log;
 
 class NseScraperService
 {
     protected Client $client;
+
     protected CookieJar $cookieJar;
+
     protected bool $isWarmedUp = false;
 
     protected array $baseHeaders = [
@@ -22,7 +24,7 @@ class NseScraperService
 
     public function __construct()
     {
-        $this->cookieJar = new CookieJar();
+        $this->cookieJar = new CookieJar;
         $this->client = new Client([
             'cookies' => $this->cookieJar,
             'timeout' => 30,
@@ -52,7 +54,7 @@ class NseScraperService
                 'timeout' => 15,
             ]);
         } catch (\Exception $e) {
-            Log::info("NSE base warm-up note (non-fatal): " . $e->getMessage());
+            Log::info('NSE base warm-up note (non-fatal): '.$e->getMessage());
         }
 
         // 2. Visit target market-data page
@@ -65,10 +67,11 @@ class NseScraperService
                 if ($response->getStatusCode() === 200) {
                     $this->isWarmedUp = true;
                     usleep(500000); // 0.5s pause to settle Akamai cookies
+
                     return true;
                 }
             } catch (\Exception $e) {
-                Log::warning("NSE warm-up attempt {$retry} failed for {$pageUrl}: " . $e->getMessage());
+                Log::warning("NSE warm-up attempt {$retry} failed for {$pageUrl}: ".$e->getMessage());
                 sleep(1);
             }
         }
@@ -105,13 +108,13 @@ class NseScraperService
             for ($attempt = 0; $attempt < 2; $attempt++) {
                 try {
                     $response = $this->client->get($url, ['headers' => $headers]);
-                    $body = (string)$response->getBody();
+                    $body = (string) $response->getBody();
 
-                    if ($response->getStatusCode() === 200 && !empty($body)) {
+                    if ($response->getStatusCode() === 200 && ! empty($body)) {
                         $json = json_decode($body, true);
                         if (json_last_error() === JSON_ERROR_NONE) {
                             $rows = $json['data'] ?? [];
-                            if (!empty($rows)) {
+                            if (! empty($rows)) {
                                 return [
                                     'success' => true,
                                     'data' => $rows,
@@ -123,7 +126,7 @@ class NseScraperService
                         }
                     }
                 } catch (\Exception $e) {
-                    Log::warning("NSE 52WH request failed on {$url}: " . $e->getMessage());
+                    Log::warning("NSE 52WH request failed on {$url}: ".$e->getMessage());
                     usleep(500000);
                 }
             }
@@ -157,12 +160,13 @@ class NseScraperService
         for ($attempt = 0; $attempt < 3; $attempt++) {
             try {
                 $response = $this->client->get($url, ['headers' => $headers]);
-                $body = (string)$response->getBody();
+                $body = (string) $response->getBody();
 
-                if ($response->getStatusCode() === 200 && !empty($body)) {
+                if ($response->getStatusCode() === 200 && ! empty($body)) {
                     $json = json_decode($body, true);
                     if (json_last_error() === JSON_ERROR_NONE) {
                         $rows = $json['data'] ?? [];
+
                         return [
                             'success' => true,
                             'data' => $rows,
@@ -172,7 +176,7 @@ class NseScraperService
                     }
                 }
             } catch (\Exception $e) {
-                Log::warning("NSE Volume Gainers live request failed: " . $e->getMessage());
+                Log::warning('NSE Volume Gainers live request failed: '.$e->getMessage());
                 sleep(1);
             }
         }
@@ -203,8 +207,8 @@ class NseScraperService
         try {
             $response = $this->client->get($url, ['headers' => $headers]);
             if ($response->getStatusCode() === 200) {
-                $content = (string)$response->getBody();
-                if (!empty($content) && str_contains($content, 'SYMBOL')) {
+                $content = (string) $response->getBody();
+                if (! empty($content) && str_contains($content, 'SYMBOL')) {
                     return [
                         'success' => true,
                         'csv' => $content,
@@ -214,7 +218,7 @@ class NseScraperService
                 }
             }
         } catch (\Exception $e) {
-            Log::info("NSE direct Bhavcopy fetch failed for {$url}: " . $e->getMessage());
+            Log::info("NSE direct Bhavcopy fetch failed for {$url}: ".$e->getMessage());
         }
 
         return [
@@ -236,7 +240,7 @@ class NseScraperService
         }
 
         $headerLine = array_shift($lines);
-        $headers = array_map(fn($h) => strtoupper(trim($h)), str_getcsv($headerLine));
+        $headers = array_map(fn ($h) => strtoupper(trim($h)), str_getcsv($headerLine, escape: '\\'));
 
         $symbolIdx = array_search('SYMBOL', $headers);
         $seriesIdx = array_search('SERIES', $headers);
@@ -253,27 +257,30 @@ class NseScraperService
 
         $rows = [];
         foreach ($lines as $line) {
-            if (empty(trim($line))) continue;
-            $cols = str_getcsv($line);
-            if (count($cols) <= max($symbolIdx, $closeIdx)) continue;
+            if (empty(trim($line))) {
+                continue;
+            }
+            $cols = str_getcsv($line, escape: '\\');
+            if (count($cols) <= max($symbolIdx, $closeIdx)) {
+                continue;
+            }
 
             $symbol = strtoupper(trim($cols[$symbolIdx] ?? ''));
             $series = strtoupper(trim($cols[$seriesIdx] ?? 'EQ'));
 
-            // Accept standard series
-            if (!in_array($series, ['EQ', 'BE', 'SM', 'BZ'])) {
+            if (! in_array($series, Stock::SUPPORTED_MARKET_SERIES, true)) {
                 continue;
             }
 
             $rows[] = [
                 'symbol' => $symbol,
                 'series' => $series,
-                'open' => isset($cols[$openIdx]) && is_numeric(trim($cols[$openIdx])) ? (float)trim($cols[$openIdx]) : null,
-                'high' => isset($cols[$highIdx]) && is_numeric(trim($cols[$highIdx])) ? (float)trim($cols[$highIdx]) : null,
-                'low' => isset($cols[$lowIdx]) && is_numeric(trim($cols[$lowIdx])) ? (float)trim($cols[$lowIdx]) : null,
-                'close' => isset($cols[$closeIdx]) && is_numeric(trim($cols[$closeIdx])) ? (float)trim($cols[$closeIdx]) : null,
-                'volume' => isset($cols[$qtyIdx]) && is_numeric(trim($cols[$qtyIdx])) ? (int)trim($cols[$qtyIdx]) : 0,
-                'turnover' => isset($cols[$valIdx]) && is_numeric(trim($cols[$valIdx])) ? (float)trim($cols[$valIdx]) : 0.0,
+                'open' => isset($cols[$openIdx]) && is_numeric(trim($cols[$openIdx])) ? (float) trim($cols[$openIdx]) : null,
+                'high' => isset($cols[$highIdx]) && is_numeric(trim($cols[$highIdx])) ? (float) trim($cols[$highIdx]) : null,
+                'low' => isset($cols[$lowIdx]) && is_numeric(trim($cols[$lowIdx])) ? (float) trim($cols[$lowIdx]) : null,
+                'close' => isset($cols[$closeIdx]) && is_numeric(trim($cols[$closeIdx])) ? (float) trim($cols[$closeIdx]) : null,
+                'volume' => isset($cols[$qtyIdx]) && is_numeric(trim($cols[$qtyIdx])) ? (int) trim($cols[$qtyIdx]) : 0,
+                'turnover' => isset($cols[$valIdx]) && is_numeric(trim($cols[$valIdx])) ? (float) trim($cols[$valIdx]) : 0.0,
             ];
         }
 

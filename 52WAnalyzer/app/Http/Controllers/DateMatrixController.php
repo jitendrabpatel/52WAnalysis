@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Daily52wHigh;
 use App\Models\DailyVolumeGainer;
 use App\Models\Stock;
+use App\Services\FeatureAccess;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DateMatrixController extends Controller
@@ -19,18 +21,24 @@ class DateMatrixController extends Controller
         $user = auth()->user();
         $tab = $request->get('tab', '52wh'); // '52wh', 'vg', 'combined'
         $days = (int) $request->get('days', 10);
-        
-        $maxAllowedDays = ($user && $user->isPro()) ? 60 : 7;
-        
+
+        $maxAllowedDays = app(FeatureAccess::class)->allows('date_matrix_extended', $user) ? 60 : 7;
+
         // Starter tier has 7-Day Date Matrix Lookback limit
         if ($days > $maxAllowedDays) {
             $days = $maxAllowedDays;
         }
 
-        if ($days < 3) $days = 3;
+        if ($days < 3) {
+            $days = 3;
+        }
 
         $sort = $request->get('sort', 'streak_surge'); // 'streak_surge', 'p_change', 'symbol', 'turnover'
         $search = trim($request->get('search', ''));
+        $validated = $request->validate([
+            'category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
+        ]);
+        $category = $validated['category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
 
         // 1. Get the list of distinct available trading dates based on the active tab
         $availableDates = $this->getAvailableDates($tab, $days);
@@ -42,9 +50,9 @@ class DateMatrixController extends Controller
         $maxRows = 0;
 
         foreach ($availableDates as $dateStr) {
-            $columnItems = $this->getColumnItemsForDate($tab, $dateStr, $sort, $search);
+            $columnItems = $this->getColumnItemsForDate($tab, $dateStr, $sort, $search, $category);
             $matrixData[$dateStr] = $columnItems;
-            
+
             if (count($columnItems) > $maxRows) {
                 $maxRows = count($columnItems);
             }
@@ -66,14 +74,14 @@ class DateMatrixController extends Controller
             foreach ($items as $item) {
                 $cat = $item['category'];
                 $sym = $item['symbol'];
-                if (!isset($categorizedStocks[$cat])) {
+                if (! isset($categorizedStocks[$cat])) {
                     $categorizedStocks[$cat] = [
                         'stocks' => [],
                         'total_appearances' => 0,
                     ];
                 }
                 $categorizedStocks[$cat]['total_appearances']++;
-                if (!isset($categorizedStocks[$cat]['stocks'][$sym])) {
+                if (! isset($categorizedStocks[$cat]['stocks'][$sym])) {
                     $categorizedStocks[$cat]['stocks'][$sym] = [
                         'symbol' => $sym,
                         'company_name' => $item['company_name'],
@@ -96,7 +104,10 @@ class DateMatrixController extends Controller
             usort($stockList, function ($a, $b) {
                 $cntA = count($a['dates']);
                 $cntB = count($b['dates']);
-                if ($cntA !== $cntB) return $cntB <=> $cntA;
+                if ($cntA !== $cntB) {
+                    return $cntB <=> $cntA;
+                }
+
                 return $b['p_change'] <=> $a['p_change'];
             });
             $catData['unique_count'] = count($stockList);
@@ -108,12 +119,15 @@ class DateMatrixController extends Controller
         $totalAppearances = array_sum(array_map('count', $matrixData));
         $avgStocksPerDay = count($availableDates) > 0 ? round($totalAppearances / count($availableDates), 1) : 0;
         $uniqueCount = count($uniqueSymbols);
+        $marketCategories = Stock::MARKET_CATEGORIES;
 
         return view('date_matrix.index', compact(
             'tab',
             'days',
             'sort',
             'search',
+            'category',
+            'marketCategories',
             'availableDates',
             'matrixData',
             'maxRows',
@@ -133,24 +147,28 @@ class DateMatrixController extends Controller
         $tab = $request->get('tab', '52wh');
         $days = (int) $request->get('days', 15);
         $sort = $request->get('sort', 'streak_surge');
+        $validated = $request->validate([
+            'category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
+        ]);
+        $category = $validated['category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
 
         $availableDates = $this->getAvailableDates($tab, $days);
         $matrixData = [];
         $maxRows = 0;
 
         foreach ($availableDates as $dateStr) {
-            $columnItems = $this->getColumnItemsForDate($tab, $dateStr, $sort);
+            $columnItems = $this->getColumnItemsForDate($tab, $dateStr, $sort, '', $category);
             $matrixData[$dateStr] = $columnItems;
             if (count($columnItems) > $maxRows) {
                 $maxRows = count($columnItems);
             }
         }
 
-        $filename = "InvestingIQ_{$tab}_matrix_" . now()->format('Y-m-d') . ".csv";
+        $filename = "InvestingIQ_{$tab}_matrix_".now()->format('Y-m-d').'.csv';
 
         return new StreamedResponse(function () use ($availableDates, $matrixData, $maxRows) {
             $handle = fopen('php://output', 'w');
-            
+
             // Header Row: Formatted Dates (e.g. 18-Sep-2026)
             $headerRow = array_map(function ($d) {
                 return Carbon::parse($d)->format('d-M-Y');
@@ -184,7 +202,7 @@ class DateMatrixController extends Controller
                 ->orderBy('trade_date', 'desc')
                 ->take($limit)
                 ->pluck('trade_date')
-                ->map(fn($d) => Carbon::parse($d)->format('Y-m-d'))
+                ->map(fn ($d) => Carbon::parse($d)->format('Y-m-d'))
                 ->toArray();
         }
 
@@ -192,42 +210,51 @@ class DateMatrixController extends Controller
             ->orderBy('trade_date', 'desc')
             ->take($limit)
             ->pluck('trade_date')
-            ->map(fn($d) => Carbon::parse($d)->format('Y-m-d'))
+            ->map(fn ($d) => Carbon::parse($d)->format('Y-m-d'))
             ->toArray();
     }
 
     /**
      * Retrieve and format items for a specific date column.
      */
-    private function getColumnItemsForDate(string $tab, string $dateStr, string $sort, string $search = ''): array
-    {
+    private function getColumnItemsForDate(
+        string $tab,
+        string $dateStr,
+        string $sort,
+        string $search = '',
+        string $category = Stock::DEFAULT_MARKET_CATEGORY
+    ): array {
         if ($tab === '52wh') {
-            return $this->get52whColumn($dateStr, $sort, $search);
+            return $this->get52whColumn($dateStr, $sort, $search, $category);
         } elseif ($tab === 'vg') {
-            return $this->getVgColumn($dateStr, $sort, $search);
+            return $this->getVgColumn($dateStr, $sort, $search, $category);
         } else {
-            return $this->getCombinedColumn($dateStr, $sort, $search);
+            return $this->getCombinedColumn($dateStr, $sort, $search, $category);
         }
     }
 
     /**
      * 52-Week High column items.
      */
-    private function get52whColumn(string $dateStr, string $sort, string $search): array
+    private function get52whColumn(string $dateStr, string $sort, string $search, string $category): array
     {
         // Get all VG stock IDs on this date for confluence check
-        $vgStockIds = DailyVolumeGainer::where('trade_date', $dateStr)
+        $vgStockIds = DailyVolumeGainer::whereDate('trade_date', $dateStr)
             ->pluck('stock_id')
             ->flip()
             ->toArray();
 
-        $query = Daily52wHigh::with('stock')
-            ->where('trade_date', $dateStr);
+        $query = Daily52wHigh::with('stock.marketIndices')
+            ->whereDate('trade_date', $dateStr);
+
+        if ($category !== 'ALL') {
+            $query->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($category));
+        }
 
         if ($search !== '') {
             $query->whereHas('stock', function ($q) use ($search) {
                 $q->where('symbol', 'like', "%{$search}%")
-                  ->orWhere('company_name', 'like', "%{$search}%");
+                    ->orWhere('company_name', 'like', "%{$search}%");
             });
         }
 
@@ -235,7 +262,9 @@ class DateMatrixController extends Controller
 
         $items = [];
         foreach ($records as $r) {
-            if (!$r->stock) continue;
+            if (! $r->stock) {
+                continue;
+            }
 
             $isDual = isset($vgStockIds[$r->stock_id]);
             $streak = (int) $r->consecutive_days;
@@ -263,6 +292,8 @@ class DateMatrixController extends Controller
                 'symbol' => $r->stock->symbol,
                 'company_name' => $r->stock->company_name,
                 'sector' => $r->stock->sector,
+                'market_category' => $r->stock->marketCategoryLabel(),
+                'index_names' => $r->stock->marketIndices->pluck('name')->all(),
                 'ltp' => (float) $r->ltp,
                 'p_change' => (float) $r->p_change,
                 'consecutive_days' => $streak,
@@ -282,21 +313,25 @@ class DateMatrixController extends Controller
     /**
      * Volume Gainers column items.
      */
-    private function getVgColumn(string $dateStr, string $sort, string $search): array
+    private function getVgColumn(string $dateStr, string $sort, string $search, string $category): array
     {
         // Get all 52W stock IDs on this date for confluence check
-        $high52StockIds = Daily52wHigh::where('trade_date', $dateStr)
+        $high52StockIds = Daily52wHigh::whereDate('trade_date', $dateStr)
             ->pluck('stock_id')
             ->flip()
             ->toArray();
 
-        $query = DailyVolumeGainer::with('stock')
-            ->where('trade_date', $dateStr);
+        $query = DailyVolumeGainer::with('stock.marketIndices')
+            ->whereDate('trade_date', $dateStr);
+
+        if ($category !== 'ALL') {
+            $query->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($category));
+        }
 
         if ($search !== '') {
             $query->whereHas('stock', function ($q) use ($search) {
                 $q->where('symbol', 'like', "%{$search}%")
-                  ->orWhere('company_name', 'like', "%{$search}%");
+                    ->orWhere('company_name', 'like', "%{$search}%");
             });
         }
 
@@ -304,14 +339,18 @@ class DateMatrixController extends Controller
 
         $items = [];
         foreach ($records as $r) {
-            if (!$r->stock) continue;
+            if (! $r->stock) {
+                continue;
+            }
 
             $isDual = isset($high52StockIds[$r->stock_id]);
             $w1 = (float) $r->week1_change;
             $w2 = (float) $r->week2_change;
             $maxChg = max($w1, $w2);
             $multiplier = round($maxChg / 100 + 1, 1);
-            if ($multiplier < 1) $multiplier = 1.0;
+            if ($multiplier < 1) {
+                $multiplier = 1.0;
+            }
 
             // Determine category / color scheme
             if ($isDual) {
@@ -335,6 +374,8 @@ class DateMatrixController extends Controller
                 'symbol' => $r->stock->symbol,
                 'company_name' => $r->stock->company_name,
                 'sector' => $r->stock->sector,
+                'market_category' => $r->stock->marketCategoryLabel(),
+                'index_names' => $r->stock->marketIndices->pluck('name')->all(),
                 'ltp' => (float) $r->ltp,
                 'p_change' => (float) $r->p_change,
                 'multiplier' => $multiplier,
@@ -357,16 +398,19 @@ class DateMatrixController extends Controller
     /**
      * Combined Confluence column items (Stocks present on BOTH lists).
      */
-    private function getCombinedColumn(string $dateStr, string $sort, string $search): array
+    private function getCombinedColumn(string $dateStr, string $sort, string $search, string $category): array
     {
-        $high52Records = Daily52wHigh::with('stock')
-            ->where('trade_date', $dateStr)
-            ->get()
+        $high52Query = Daily52wHigh::with('stock.marketIndices')->whereDate('trade_date', $dateStr);
+        $volumeQuery = DailyVolumeGainer::with('stock.marketIndices')->whereDate('trade_date', $dateStr);
+        if ($category !== 'ALL') {
+            $high52Query->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($category));
+            $volumeQuery->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($category));
+        }
+
+        $high52Records = $high52Query->get()
             ->keyBy('stock_id');
 
-        $vgRecords = DailyVolumeGainer::with('stock')
-            ->where('trade_date', $dateStr)
-            ->get()
+        $vgRecords = $volumeQuery->get()
             ->keyBy('stock_id');
 
         // Find intersecting stock IDs
@@ -376,7 +420,9 @@ class DateMatrixController extends Controller
         foreach ($intersectingStockIds as $stockId) {
             $h = $high52Records[$stockId];
             $v = $vgRecords[$stockId];
-            if (!$h->stock) continue;
+            if (! $h->stock) {
+                continue;
+            }
 
             if ($search !== '') {
                 if (stripos($h->stock->symbol, $search) === false && stripos($h->stock->company_name, $search) === false) {
@@ -389,7 +435,9 @@ class DateMatrixController extends Controller
             $w2 = (float) $v->week2_change;
             $maxChg = max($w1, $w2);
             $multiplier = round($maxChg / 100 + 1, 1);
-            if ($multiplier < 1) $multiplier = 1.0;
+            if ($multiplier < 1) {
+                $multiplier = 1.0;
+            }
 
             // Category for combined confluence
             if ($streak >= 3 && $multiplier >= 3.0) {
@@ -407,6 +455,8 @@ class DateMatrixController extends Controller
                 'symbol' => $h->stock->symbol,
                 'company_name' => $h->stock->company_name,
                 'sector' => $h->stock->sector,
+                'market_category' => $h->stock->marketCategoryLabel(),
+                'index_names' => $h->stock->marketIndices->pluck('name')->all(),
                 'ltp' => (float) $h->ltp,
                 'p_change' => (float) $h->p_change,
                 'consecutive_days' => $streak,
@@ -436,6 +486,7 @@ class DateMatrixController extends Controller
             } elseif ($sort === 'turnover') {
                 $toA = $a['turnover_lakhs'] ?? ($a['ltp'] * 100);
                 $toB = $b['turnover_lakhs'] ?? ($b['ltp'] * 100);
+
                 return $toB <=> $toA;
             } else {
                 // 'streak_surge' default
@@ -446,6 +497,7 @@ class DateMatrixController extends Controller
                     if ($a['consecutive_days'] !== $b['consecutive_days']) {
                         return $b['consecutive_days'] <=> $a['consecutive_days'];
                     }
+
                     return $b['p_change'] <=> $a['p_change'];
                 } elseif ($type === 'vg') {
                     if ($a['is_dual'] !== $b['is_dual']) {
@@ -454,11 +506,13 @@ class DateMatrixController extends Controller
                     if ($a['multiplier'] != $b['multiplier']) {
                         return $b['multiplier'] <=> $a['multiplier'];
                     }
+
                     return $b['p_change'] <=> $a['p_change'];
                 } else {
                     // combined
                     $scoreA = $a['consecutive_days'] * 2 + $a['multiplier'];
                     $scoreB = $b['consecutive_days'] * 2 + $b['multiplier'];
+
                     return $scoreB <=> $scoreA;
                 }
             }
