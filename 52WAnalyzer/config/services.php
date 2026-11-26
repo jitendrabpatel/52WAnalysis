@@ -35,4 +35,30 @@ return [
         ],
     ],
 
+    /*
+    | "Continue with Google". Create an OAuth client at https://console.cloud.google.com/apis/credentials and
+    | add the redirect URL {APP_URL}/auth/google/callback.
+    */
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => '/auth/google/callback',
+    ],
+
+    /*
+    | Groq (OpenAI-compatible) chat API, used to classify the sentiment of news
+    | headlines and exchange announcements.
+    */
+    'groq' => [
+        'key' => env('GROQ_API_KEY'),
+        'model' => env('GROQ_MODEL', 'openai/gpt-oss-20b'),
+        // gpt-oss models spend tokens "thinking" before they answer; low keeps classification fast and
+        // inside Groq's per-minute token limit. Set GROQ_REASONING_EFFORT= (empty) for models without this option.
+        'reasoning_effort' => env('GROQ_REASONING_EFFORT', 'low'),
+        'base_url' => 'https://api.groq.com/openai/v1',
+        'timeout_seconds' => 30,
+        // Longest pause between retries when Groq reports a rate limit.
+        'max_retry_wait_seconds' => 20,
+    ],
+
 ];

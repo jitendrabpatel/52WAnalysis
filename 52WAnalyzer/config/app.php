@@ -16,6 +16,21 @@ return [
     'name' => env('APP_NAME', 'InvestingIQ'),
 
     /*
+    | Developer-only "switch my role" links on the profile page. They let any signed-in user become
+    | admin, so they only work in the local environment and only when DEMO_ROLE_SWITCHER=true.
+    */
+    'demo_logins' => env('APP_ENV') === 'local' && (bool) env('DEMO_LOGINS', false),
+
+    /*
+    | Behind a tunnel (ngrok, Cloudflare) or a load balancer the browser uses https while this app only
+    | sees plain http. Listing the proxies here makes it trust their forwarded https headers, so links,
+    | assets and cookies stay on https. Use * for a tunnel, or a comma list of IPs.
+    */
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    'demo_role_switcher' => env('APP_ENV') === 'local' && (bool) env('DEMO_ROLE_SWITCHER', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

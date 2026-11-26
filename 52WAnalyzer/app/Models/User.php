@@ -3,14 +3,16 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Carbon\Carbon;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\PasskeyAuthenticatable;
 
-class User extends Authenticatable
+class User extends Authenticatable implements PasskeyUser
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, PasskeyAuthenticatable;
 
     protected $fillable = [
         'name',
@@ -24,6 +26,8 @@ class User extends Authenticatable
         'trial_ends_at',
         'subscription_ends_at',
         'razorpay_customer_id',
+        'credit_balance',
+        'google_id',
     ];
 
     protected $hidden = [
@@ -35,15 +39,62 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'trial_ends_at' => 'datetime',
             'subscription_ends_at' => 'datetime',
             'password' => 'hashed',
+            'credit_balance' => 'integer',
+            'insights_scanned_on' => 'date',
         ];
+    }
+
+    /**
+     * Stocks the user chose to keep scanned. Empty means "use the default": their largest holdings.
+     */
+    public function trackedStocks(): BelongsToMany
+    {
+        return $this->belongsToMany(Stock::class, 'tracked_stocks')->withTimestamps();
+    }
+
+    public function loginEvents(): HasMany
+    {
+        return $this->hasMany(LoginEvent::class)->latest('id');
+    }
+
+    public function brokerConnections(): HasMany
+    {
+        return $this->hasMany(BrokerConnection::class)->orderBy('provider')->orderBy('id');
+    }
+
+    public function creditTransactions(): HasMany
+    {
+        return $this->hasMany(CreditTransaction::class)->latest('id');
+    }
+
+    public function simulationRuns(): HasMany
+    {
+        return $this->hasMany(SimulationRun::class)->latest('id');
     }
 
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class)->orderBy('created_at', 'desc');
+    }
+
+    public function watchlists(): HasMany
+    {
+        return $this->hasMany(Watchlist::class);
+    }
+
+    public function portfolios(): HasMany
+    {
+        return $this->hasMany(Portfolio::class);
+    }
+
+    public function portfolioAssetPrices(): HasMany
+    {
+        return $this->hasMany(PortfolioAssetPrice::class);
     }
 
     /**
@@ -62,6 +113,7 @@ class User extends Authenticatable
         if ($this->role === 'admin' || $this->role === 'elite' || $this->subscription_tier === 'ELITE') {
             return $this->hasActiveSubscription();
         }
+
         return false;
     }
 
@@ -70,14 +122,18 @@ class User extends Authenticatable
      */
     public function isPro(): bool
     {
-        if ($this->isElite()) return true;
+        if ($this->isElite()) {
+            return true;
+        }
 
         if ($this->role === 'pro' || $this->subscription_tier === 'PRO') {
             return $this->hasActiveSubscription();
         }
 
         // Active free trial gets full Pro features for 7 days
-        if ($this->isTrialActive()) return true;
+        if ($this->isTrialActive()) {
+            return true;
+        }
 
         return false;
     }
@@ -87,7 +143,9 @@ class User extends Authenticatable
      */
     public function isStarter(): bool
     {
-        if ($this->isPro()) return true;
+        if ($this->isPro()) {
+            return true;
+        }
 
         if ($this->role === 'starter' || $this->subscription_tier === 'STARTER') {
             return $this->hasActiveSubscription();
@@ -104,6 +162,7 @@ class User extends Authenticatable
         if ($this->role === 'free_trial' || $this->subscription_status === 'TRIALING') {
             return $this->trial_ends_at && $this->trial_ends_at->isFuture();
         }
+
         return false;
     }
 
@@ -112,14 +171,19 @@ class User extends Authenticatable
      */
     public function hasActiveSubscription(): bool
     {
-        if ($this->role === 'admin') return true;
-        if ($this->isTrialActive()) return true;
+        if ($this->role === 'admin') {
+            return true;
+        }
+        if ($this->isTrialActive()) {
+            return true;
+        }
 
         if ($this->subscription_status === 'ACTIVE') {
-            if (!$this->subscription_ends_at || $this->subscription_ends_at->isFuture()) {
+            if (! $this->subscription_ends_at || $this->subscription_ends_at->isFuture()) {
                 return true;
             }
         }
+
         return false;
     }
 
@@ -128,7 +192,9 @@ class User extends Authenticatable
      */
     public function canAccess(string $feature): bool
     {
-        if ($this->role === 'admin') return true;
+        if ($this->role === 'admin') {
+            return true;
+        }
 
         return match ($feature) {
             // Basic Free features
@@ -166,6 +232,7 @@ class User extends Authenticatable
         if ($this->isStarter()) {
             return ['name' => 'STARTER TRADER', 'color' => 'blue', 'icon' => '🚀', 'bg' => 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'];
         }
+
         return ['name' => 'FREE GUEST', 'color' => 'slate', 'icon' => '👤', 'bg' => 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30'];
     }
 }

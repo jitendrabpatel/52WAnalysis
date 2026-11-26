@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Auth\LoginCompleter;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Carbon\Carbon;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -18,84 +21,40 @@ class AuthController extends Controller
         if (Auth::check()) {
             return redirect()->route('dashboard');
         }
+
         return view('auth.login');
     }
 
     /**
      * Process user login.
      */
-    public function login(Request $request)
+    public function login(Request $request, LoginCompleter $completer)
     {
         $credentials = $request->validate([
             'email' => 'required|email',
             'password' => 'required|string',
         ]);
 
-        $remember = $request->boolean('remember');
+        // Slow down password guessing: a handful of tries per address and network, then a short wait.
+        $throttleKey = Str::lower($credentials['email']).'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
 
-        if (Auth::attempt($credentials, $remember)) {
-            $request->session()->regenerate();
-            $user = Auth::user();
-
-            // Automatic System-Wide NSE Sync on First Login of the Day
-            $syncService = app(\App\Services\SystemSyncService::class);
-            $syncMessage = '';
-            if ($syncService->needsDailySyncToday()) {
-                $syncRes = $syncService->executeGlobalSync('AUTO_FIRST_LOGIN', $user->id);
-                if (!empty($syncRes['success'])) {
-                    $syncMessage = ' • ⚡ Fresh NSE market data automatically synchronized for today!';
-                }
-            }
-
-            return redirect()->intended(route('dashboard'))
-                ->with('success', "Welcome back, {$user->name}! Active Plan: " . ($user->getTierBadge()['name'] ?? 'Free') . $syncMessage);
+            return back()->withErrors(['email' => "Too many sign-in attempts. Please try again in {$seconds} seconds, or use a one-time code instead."])->onlyInput('email');
         }
+
+        $user = User::query()->where('email', Str::lower($credentials['email']))->first();
+        if ($user !== null && Hash::check($credentials['password'], $user->password)) {
+            RateLimiter::clear($throttleKey);
+
+            return $completer->complete($request, $user, 'password', $request->boolean('remember'));
+        }
+
+        RateLimiter::hit($throttleKey, 300);
 
         return back()->withErrors([
             'email' => 'The provided credentials do not match our records.',
         ])->onlyInput('email');
-    }
-
-    /**
-     * Show the registration form (7-Day Free Trial).
-     */
-    public function showRegister()
-    {
-        if (Auth::check()) {
-            return redirect()->route('dashboard');
-        }
-        return view('auth.register');
-    }
-
-    /**
-     * Process user registration and activate 7-Day Free Trial.
-     */
-    public function register(Request $request)
-    {
-        $validated = $request->validate([
-            'name' => 'required|string|max:100',
-            'email' => 'required|string|email|max:255|unique:users',
-            'phone' => 'nullable|string|max:20',
-            'password' => 'required|string|min:6|confirmed',
-        ]);
-
-        // Create new user with 7-Day Free Trial (Full Pro features included)
-        $user = User::create([
-            'name' => trim($validated['name']),
-            'email' => strtolower(trim($validated['email'])),
-            'phone' => $validated['phone'] ?? null,
-            'password' => Hash::make($validated['password']),
-            'role' => 'free_trial',
-            'subscription_tier' => 'FREE',
-            'subscription_status' => 'TRIALING',
-            'billing_cycle' => 'MONTHLY',
-            'trial_ends_at' => Carbon::now()->addDays(7),
-        ]);
-
-        Auth::login($user);
-
-        return redirect()->route('dashboard')
-            ->with('success', "🎉 Welcome to InvestingIQ! Your 7-Day Pro Free Trial has been activated with full platform access.");
     }
 
     /**
@@ -116,14 +75,16 @@ class AuthController extends Controller
     public function profile()
     {
         $user = Auth::user();
-        if (!$user) {
+        if (! $user) {
             return redirect()->route('login');
         }
 
         $payments = $user->payments()->paginate(10);
         $tierBadge = $user->getTierBadge();
+        $passkeys = $user->passkeys()->latest('id')->get();
+        $loginEvents = $user->loginEvents()->limit(8)->get();
 
-        return view('auth.profile', compact('user', 'payments', 'tierBadge'));
+        return view('auth.profile', compact('user', 'payments', 'tierBadge', 'passkeys', 'loginEvents'));
     }
 
     /**
@@ -131,8 +92,11 @@ class AuthController extends Controller
      */
     public function switchTierDev(Request $request)
     {
+        // Lets anyone become admin, so it only exists on a developer machine that opted in.
+        abort_unless(config('app.demo_role_switcher'), 404);
+
         $user = Auth::user();
-        if (!$user) {
+        if (! $user) {
             return redirect()->route('login');
         }
 

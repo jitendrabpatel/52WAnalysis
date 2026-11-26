@@ -2,142 +2,134 @@
 
 @section('title', 'Sign In - InvestingIQ')
 
+@php
+    $inputClass = 'w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm';
+    $googleReady = filled(config('services.google.client_id')) && filled(config('services.google.client_secret'));
+    $startTab = old('channel') === 'sms' ? 'sms' : (old('channel') === 'email' ? 'email' : 'password');
+@endphp
+
 @section('content')
-<div class="max-w-md mx-auto py-10">
-    <div class="glass-panel p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl space-y-6">
-        
-        <!-- Header & Logo -->
-        <div class="text-center space-y-2">
-            <div class="relative w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[2px] mx-auto shadow-xl shadow-indigo-500/25">
-                <div class="w-full h-full bg-slate-900 rounded-[14px] flex items-center justify-center overflow-hidden relative">
-                    <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/25 to-cyan-500/15"></div>
-                    <svg class="w-8 h-8 relative z-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="3" y="14" width="2.5" height="6" rx="1.25" fill="#6366f1" fill-opacity="0.6"/>
-                        <rect x="8.5" y="10" width="2.5" height="10" rx="1.25" fill="#818cf8" fill-opacity="0.8"/>
-                        <rect x="14" y="6" width="2.5" height="14" rx="1.25" fill="#06b6d4" fill-opacity="0.9"/>
-                        <path d="M4 14.5L9.7 10.5L15.2 6.5L20 2" stroke="url(#login-iq-grad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        <circle cx="20" cy="2.5" r="2.2" fill="#22d3ee"/>
-                        <circle cx="20" cy="2.5" r="4.2" stroke="#22d3ee" stroke-opacity="0.5" stroke-width="1.2"/>
-                        <defs>
-                            <linearGradient id="login-iq-grad" x1="4" y1="14.5" x2="20" y2="2" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#818cf8"/>
-                                <stop offset="0.5" stop-color="#a855f7"/>
-                                <stop offset="1" stop-color="#22d3ee"/>
-                            </linearGradient>
-                        </defs>
-                    </svg>
-                </div>
-            </div>
-            <h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight font-heading mt-2">
-                Welcome to Investing<span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 dark:from-indigo-400 dark:via-purple-400 dark:to-cyan-400">IQ</span>
-            </h1>
-            <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                Sign in to your intelligent algorithmic trading terminal
-            </p>
-        </div>
+<x-auth.card title="Welcome back" subtitle="Sign in to your intelligent algorithmic trading terminal">
 
-        <!-- 1-Click Demo Logins Banner -->
-        <div class="p-3.5 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 space-y-2">
-            <div class="flex items-center justify-between text-[11px]">
-                <span class="font-bold text-indigo-900 dark:text-indigo-200">🚀 1-Click Demo Accounts</span>
-                <span class="font-mono text-[10px] text-indigo-600 dark:text-indigo-400">Pass: <strong>admin@123</strong></span>
-            </div>
-            <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold font-sans">
-                <button type="button" onclick="fillDemoLogin('admin@algodhara.com', 'admin@123')" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-purple-100 dark:hover:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 transition text-center shadow-xs">
-                    🛡️ Admin
-                </button>
-                <button type="button" onclick="fillDemoLogin('elite@algodhara.com', 'admin@123')" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-purple-100 dark:hover:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 transition text-center shadow-xs">
-                    👑 Elite
-                </button>
-                <button type="button" onclick="fillDemoLogin('pro@algodhara.com', 'admin@123')" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 transition text-center shadow-xs">
-                    ⭐ Pro
-                </button>
-                <button type="button" onclick="fillDemoLogin('starter@algodhara.com', 'admin@123')" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-teal-100 dark:hover:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60 transition text-center shadow-xs">
-                    🚀 Starter
-                </button>
-                <button type="button" onclick="fillDemoLogin('trial@algodhara.com', 'admin@123')" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 transition text-center shadow-xs">
-                    🎁 Trial
-                </button>
-                <button type="button" onclick="fillDemoLogin('expired@algodhara.com', 'admin@123')" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 transition text-center shadow-xs">
-                    🔒 Expired
-                </button>
-            </div>
-        </div>
-
-        <!-- Login Form -->
-        <form id="login-form" method="POST" action="{{ route('login.post') }}" class="space-y-4">
-            @csrf
-
-            <!-- Email Address -->
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Email Address
-                </label>
-                <input type="email" id="login-email" name="email" value="{{ old('email') }}" required autofocus
-                       placeholder="trader@algodhara.com"
-                       class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
-                @error('email')
-                    <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span>
-                @enderror
-            </div>
-
-            <!-- Password -->
-            <div>
-                <div class="flex items-center justify-between mb-1.5">
-                    <label class="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Password
-                    </label>
-                </div>
-                <input type="password" id="login-password" name="password" required placeholder="••••••••"
-                       class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
-                @error('password')
-                    <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span>
-                @enderror
-            </div>
-
-            <!-- Remember Me -->
-            <div class="flex items-center justify-between">
-                <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
-                    <input type="checkbox" name="remember" checked class="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500">
-                    <span>Remember me on this device</span>
-                </label>
-            </div>
-
-            <!-- Submit Button -->
-            <button type="submit"
-                    class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-500/25 transition">
-                Sign In to Terminal
+    {{-- One-tap methods first: they are the quickest on a phone --}}
+    <div class="space-y-2.5">
+        <div data-passkey-wrap class="space-y-2">
+            <button type="button" data-passkey-login class="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-slate-800 disabled:opacity-60 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
+                <span aria-hidden="true">🔐</span> Sign in with fingerprint, face or screen lock
             </button>
+            <p data-passkey-message class="hidden" role="alert"></p>
+        </div>
+
+        @if($googleReady)
+            <a href="{{ route('auth.google') }}" class="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                <svg class="h-4 w-4" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+                Continue with Google
+            </a>
+        @endif
+    </div>
+
+    <div class="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <span class="h-px flex-1 bg-slate-200 dark:bg-slate-800"></span> or <span class="h-px flex-1 bg-slate-200 dark:bg-slate-800"></span>
+    </div>
+
+    {{-- Method tabs --}}
+    <div class="space-y-4" id="login-methods" data-start="{{ $startTab }}">
+        <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold dark:bg-slate-800/70" role="tablist" aria-label="Sign-in method">
+            @foreach(['password' => 'Password', 'email' => 'Email code', 'sms' => 'Mobile code'] as $key => $label)
+                <button type="button" role="tab" data-tab="{{ $key }}" aria-selected="false"
+                        class="rounded-lg px-2 py-2 text-slate-600 transition dark:text-slate-300">{{ $label }}</button>
+            @endforeach
+        </div>
+
+        <form data-panel="password" method="POST" action="{{ route('login.post') }}" class="space-y-4">
+            @csrf
+            <div>
+                <label for="login-email" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">Email address</label>
+                <input type="email" id="login-email" name="email" value="{{ old('email') }}" required autocomplete="email webauthn" inputmode="email" placeholder="you@example.com" class="{{ $inputClass }}">
+                @error('email')<span class="mt-1 block text-xs font-semibold text-rose-500">{{ $message }}</span>@enderror
+            </div>
+            <div>
+                <div class="mb-1.5 flex items-center justify-between">
+                    <label for="login-password" class="text-xs font-bold text-slate-700 dark:text-slate-300">Password</label>
+                    <a href="{{ route('password.request') }}" class="text-[11px] font-bold text-indigo-600 hover:underline dark:text-indigo-400">Forgot password?</a>
+                </div>
+                <input type="password" id="login-password" name="password" required autocomplete="current-password" placeholder="••••••••" class="{{ $inputClass }}">
+                @error('password')<span class="mt-1 block text-xs font-semibold text-rose-500">{{ $message }}</span>@enderror
+            </div>
+            <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+                <input type="checkbox" name="remember" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-700">
+                <span>Keep me signed in on this device</span>
+            </label>
+            <button type="submit" data-loading-label="Signing in…" class="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-500">Sign in</button>
         </form>
 
-        <!-- Divider & Register Link -->
-        <div class="text-center pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
-            <p class="text-xs text-slate-600 dark:text-slate-400">
-                Don't have an account?
-                <a href="{{ route('register') }}" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
-                    Start 7-Day Free Trial →
-                </a>
-            </p>
-        </div>
-
+        @foreach(['email' => ['Email address', 'email', 'you@example.com', 'email'], 'sms' => ['Mobile number', 'tel', '98765 43210', 'tel']] as $channel => [$label, $type, $placeholder, $autocomplete])
+            <form data-panel="{{ $channel }}" method="POST" action="{{ route('login.code.send') }}" class="hidden space-y-4">
+                @csrf
+                <input type="hidden" name="channel" value="{{ $channel }}">
+                <div>
+                    <label for="code-{{ $channel }}" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">{{ $label }}</label>
+                    <input type="{{ $type }}" id="code-{{ $channel }}" name="destination" value="{{ old('channel') === $channel ? old('destination') : '' }}" required autocomplete="{{ $autocomplete }}" placeholder="{{ $placeholder }}" class="{{ $inputClass }}">
+                    @if(old('channel') === $channel)
+                        @error('destination')<span class="mt-1 block text-xs font-semibold text-rose-500">{{ $message }}</span>@enderror
+                    @endif
+                    <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        {{ $channel === 'email' ? 'We will email you a 6-digit code. No password needed.' : 'We will text you a 6-digit code. Works for numbers you have verified on your account.' }}
+                    </p>
+                </div>
+                <button type="submit" data-loading-label="Sending code…" class="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-500">Send me a code</button>
+            </form>
+        @endforeach
     </div>
-</div>
 
-<script>
-function fillDemoLogin(email, password) {
-    const emailInput = document.getElementById('login-email');
-    const passInput = document.getElementById('login-password');
-    if (emailInput && passInput) {
-        emailInput.value = email;
-        passInput.value = password;
-        // Visual indicator
-        emailInput.classList.add('ring-2', 'ring-indigo-500');
-        passInput.classList.add('ring-2', 'ring-indigo-500');
-        setTimeout(() => {
-            emailInput.classList.remove('ring-2', 'ring-indigo-500');
-            passInput.classList.remove('ring-2', 'ring-indigo-500');
-        }, 600);
-    }
-}
-</script>
+    <div class="space-y-3 border-t border-slate-100 pt-4 text-center dark:border-slate-800">
+        <p class="text-xs text-slate-600 dark:text-slate-400">
+            New here?
+            <a href="{{ route('register') }}" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Start your 7-day free trial →</a>
+        </p>
+    </div>
+
+    @if(config('app.demo_logins'))
+        <div class="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 dark:border-amber-800/60 dark:bg-amber-950/30">
+            <div class="text-[11px] font-bold text-amber-900 dark:text-amber-200">🧪 Developer demo accounts (local only)</div>
+            <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
+                @foreach(['admin' => '🛡️ Admin', 'elite' => '👑 Elite', 'pro' => '⭐ Pro', 'starter' => '🚀 Starter', 'trial' => '🎁 Trial', 'expired' => '🔒 Expired'] as $who => $label)
+                    <button type="button" data-demo="{{ $who }}@algodhara.com" class="rounded-lg border border-amber-300 bg-white px-2 py-1.5 text-amber-800 shadow-xs hover:bg-amber-100 dark:border-amber-800/60 dark:bg-slate-800 dark:text-amber-200">{{ $label }}</button>
+                @endforeach
+            </div>
+        </div>
+    @endif
+</x-auth.card>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/passkeys.js')
+    <script>
+    (() => {
+        const root = document.getElementById('login-methods');
+        if (!root) { return; }
+        const tabs = root.querySelectorAll('[data-tab]');
+        const panels = root.querySelectorAll('[data-panel]');
+        const select = (key) => {
+            tabs.forEach((tab) => {
+                const active = tab.dataset.tab === key;
+                tab.setAttribute('aria-selected', String(active));
+                tab.className = `rounded-lg px-2 py-2 transition ${active ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-300'}`;
+            });
+            panels.forEach((panel) => {
+                const show = panel.dataset.panel === key;
+                panel.classList.toggle('hidden', !show);
+                if (show) { panel.querySelector('input:not([type=hidden])')?.focus({ preventScroll: true }); }
+            });
+        };
+        tabs.forEach((tab) => tab.addEventListener('click', () => select(tab.dataset.tab)));
+        select(root.dataset.start || 'password');
+
+        document.querySelectorAll('[data-demo]').forEach((button) => button.addEventListener('click', () => {
+            select('password');
+            document.getElementById('login-email').value = button.dataset.demo;
+            document.getElementById('login-password').focus();
+        }));
+    })();
+    </script>
+@endpush

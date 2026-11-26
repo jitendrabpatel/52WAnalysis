@@ -34,6 +34,31 @@ class UserFactory extends Factory
     }
 
     /**
+     * An active paying subscriber on the given tier (STARTER, PRO or ELITE).
+     */
+    public function subscribed(string $tier = 'STARTER'): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => strtolower($tier),
+            'subscription_tier' => $tier,
+            'subscription_status' => 'ACTIVE',
+            'subscription_ends_at' => now()->addMonth(),
+        ]);
+    }
+
+    /**
+     * A user inside their free-trial window.
+     */
+    public function onTrial(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => 'free_trial',
+            'subscription_status' => 'TRIALING',
+            'trial_ends_at' => now()->addDays(7),
+        ]);
+    }
+
+    /**
      * Indicate that the model's email address should be unverified.
      */
     public function unverified(): static

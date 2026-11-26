@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Payment;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Carbon\Carbon;
 
 class PaymentController extends Controller
 {
@@ -16,8 +16,14 @@ class PaymentController extends Controller
     public function verifyPayment(Request $request)
     {
         $user = Auth::user();
-        if (!$user) {
+        if (! $user) {
             return redirect()->route('login');
+        }
+
+        // Without a verified gateway callback this would let anyone grant themselves a paid plan.
+        if (! config('billing.sandbox_payments')) {
+            return redirect()->route('pricing.index')
+                ->with('error', 'Online payment is not open yet. Please contact us to activate a plan.');
         }
 
         $validated = $request->validate([
@@ -31,12 +37,12 @@ class PaymentController extends Controller
 
         $tier = $validated['tier'];
         $billingCycle = $validated['billing_cycle'];
-        $amount = (float)$validated['amount'];
+        $amount = (float) $validated['amount'];
         $paymentMethod = $validated['payment_method'] ?? 'UPI';
 
         // Generate synthetic transaction reference if sandbox
-        $paymentId = $validated['gateway_payment_id'] ?: 'pay_' . strtoupper(bin2hex(random_bytes(8)));
-        $orderId = $validated['gateway_order_id'] ?: 'order_' . strtoupper(bin2hex(random_bytes(6)));
+        $paymentId = ($validated['gateway_payment_id'] ?? null) ?: 'pay_'.strtoupper(bin2hex(random_bytes(8)));
+        $orderId = ($validated['gateway_order_id'] ?? null) ?: 'order_'.strtoupper(bin2hex(random_bytes(6)));
 
         // Record payment in database
         $payment = Payment::create([
@@ -44,7 +50,7 @@ class PaymentController extends Controller
             'gateway' => 'RAZORPAY',
             'gateway_order_id' => $orderId,
             'gateway_payment_id' => $paymentId,
-            'gateway_signature' => hash('sha256', $orderId . '|' . $paymentId),
+            'gateway_signature' => hash('sha256', $orderId.'|'.$paymentId),
             'plan_tier' => $tier,
             'billing_cycle' => $billingCycle,
             'amount' => $amount,
@@ -72,7 +78,7 @@ class PaymentController extends Controller
         ]);
 
         return redirect()->route('profile')
-            ->with('success', "🎉 Payment of ₹" . number_format($amount, 2) . " successful! Your [{$tier}] Subscription is now active until " . $duration->format('M d, Y') . ".");
+            ->with('success', '🎉 Payment of ₹'.number_format($amount, 2)." successful! Your [{$tier}] Subscription is now active until ".$duration->format('M d, Y').'.');
     }
 
     /**
@@ -81,6 +87,7 @@ class PaymentController extends Controller
     public function webhook(Request $request)
     {
         $payload = $request->all();
+
         // Webhook receiver placeholder for Razorpay / Cashfree signature verification
         return response()->json(['status' => 'acknowledged']);
     }

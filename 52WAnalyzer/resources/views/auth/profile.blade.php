@@ -124,7 +124,10 @@
         </div>
     </div>
 
+    @include('auth._security')
+
     <!-- Developer Instant Role / Tier Switcher Bar (Demo & Testing Helper) -->
+    @if(config('app.demo_role_switcher'))
     <div class="glass-panel p-4 rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="flex items-center gap-2">
             <span class="text-base">🧪</span>
@@ -143,6 +146,7 @@
             <a href="{{ route('profile.switch-tier', ['tier' => 'GUEST']) }}" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-600 text-white hover:bg-slate-500 transition shadow-sm">👤 Expired/Guest</a>
         </div>
     </div>
+    @endif
 
     <!-- Payment & Invoice History -->
     <div class="glass-panel p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
