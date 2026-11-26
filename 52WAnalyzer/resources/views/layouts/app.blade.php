@@ -6,167 +6,50 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'InvestingIQ - Intelligent Stock Momentum & Analytics')</title>
     
-    <!-- Theme Initializer (Default: Light Mode) -->
+    <!-- Prevent a theme flash while the application stylesheet loads. -->
     <script>
-        if (localStorage.getItem('theme') === 'dark') {
-            document.documentElement.classList.add('dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-        }
+        const themePreference = localStorage.getItem('theme');
+        document.documentElement.classList.toggle(
+            'dark',
+            themePreference === 'dark' || (!themePreference && window.matchMedia('(prefers-color-scheme: dark)').matches),
+        );
     </script>
 
-    <!-- Google Fonts: Plus Jakarta Sans (UI), Outfit (Headings), JetBrains Mono (Numbers/Symbols) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    
-    <!-- Tailwind CSS (via official CDN for seamless zero-build instant rendering) -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
-                        heading: ['"Outfit"', '"Plus Jakarta Sans"', 'sans-serif'],
-                        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-                    },
-                    colors: {
-                        slate: {
-                            850: '#131c2e',
-                            900: '#0f172a',
-                            950: '#080d1a',
-                        },
-                        brand: {
-                            50: '#eef2ff',
-                            100: '#e0e7ff',
-                            400: '#818cf8',
-                            500: '#6366f1',
-                            600: '#4f46e5',
-                            700: '#4338ca',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-
-    <!-- Custom Light/Dark Mode Styles & Typography Enhancements -->
-    <style>
-        body {
-            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-            transition: background-color 0.2s ease, color 0.2s ease;
-            -webkit-font-smoothing: antialiased;
-            -moz-osx-font-smoothing: grayscale;
-            text-rendering: optimizeLegibility;
-            font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum";
-            font-variant-numeric: tabular-nums;
-        }
-
-        h1, h2, h3, h4, .font-heading {
-            font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
-            letter-spacing: -0.02em;
-        }
-
-        .font-mono, [data-mono="true"] {
-            font-family: 'JetBrains Mono', monospace;
-            font-feature-settings: "zero", "tnum";
-        }
-
-        /* Light Mode (Default) */
-        html:not(.dark) body {
-            background-color: #f8fafc;
-            color: #0f172a;
-        }
-        html:not(.dark) .glass-panel {
-            background: rgba(255, 255, 255, 0.85);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(226, 232, 240, 0.9);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.03), 0 2px 4px -2px rgba(0, 0, 0, 0.03);
-        }
-        html:not(.dark) .glass-card {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(226, 232, 240, 0.9);
-            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
-        }
-        html:not(.dark) .glass-card:hover {
-            border-color: rgba(99, 102, 241, 0.5);
-            box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.1);
-        }
-        html:not(.dark) table thead tr {
-            background-color: #f8fafc !important;
-            color: #475569 !important;
-            border-color: #e2e8f0 !important;
-        }
-        html:not(.dark) table tbody tr:hover {
-            background-color: #f1f5f9 !important;
-        }
-        html:not(.dark) table tbody tr {
-            border-color: #f1f5f9 !important;
-        }
-        html:not(.dark) .custom-scrollbar::-webkit-scrollbar-track {
-            background: #f1f5f9;
-        }
-        html:not(.dark) .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-        }
-
-        /* Dark Mode */
-        html.dark body {
-            background-color: #080d1a;
-            color: #f1f5f9;
-        }
-        html.dark .glass-panel {
-            background: rgba(15, 23, 42, 0.75);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(51, 65, 85, 0.4);
-        }
-        html.dark .glass-card {
-            background: rgba(30, 41, 59, 0.6);
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(71, 85, 105, 0.3);
-        }
-        html.dark .glass-card:hover {
-            border-color: rgba(99, 102, 241, 0.5);
-            box-shadow: 0 8px 24px -4px rgba(99, 102, 241, 0.15);
-        }
-        html.dark .custom-scrollbar::-webkit-scrollbar-track {
-            background: rgba(15, 23, 42, 0.5);
-        }
-        html.dark .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: rgba(71, 85, 105, 0.6);
-        }
-
-        .glow-emerald {
-            box-shadow: 0 0 20px -3px rgba(16, 185, 129, 0.3);
-        }
-        .glow-indigo {
-            box-shadow: 0 0 20px -3px rgba(99, 102, 241, 0.3);
-        }
-        .custom-scrollbar::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-            border-radius: 9999px;
-        }
-    </style>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
+    @php
+        $modules = config('modules');
+    @endphp
 
-    <!-- Top Navigation & Header Bar -->
     <header class="sticky top-0 z-50 glass-panel border-b border-slate-200 dark:border-slate-800">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
-                
-                <!-- Brand & Logo -->
-                <div class="flex items-center space-x-3">
+            <div class="flex h-16 items-center gap-2 sm:gap-4">
+                <button
+                    type="button"
+                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:hidden"
+                    aria-label="Open navigation menu"
+                    aria-controls="mobile-nav-drawer"
+                    aria-expanded="false"
+                    data-drawer-open
+                >
+                    <span aria-hidden="true" class="text-lg">☰</span>
+                </button>
+                <button
+                    type="button"
+                    class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:inline-flex"
+                    aria-label="Collapse sidebar"
+                    aria-expanded="true"
+                    data-sidebar-toggle
+                >
+                    <span aria-hidden="true" class="text-lg">☰</span>
+                </button>
+                <div class="flex min-w-0 items-center gap-3">
                     <a href="{{ route('dashboard') }}" class="flex items-center space-x-3 group">
-                        <div class="relative w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 group-hover:shadow-indigo-500/40 group-hover:scale-105 transition-all duration-200">
+                        <div class="relative h-10 w-10 shrink-0 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 transition-all duration-200 group-hover:scale-105 group-hover:shadow-indigo-500/40">
                             <div class="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center overflow-hidden relative">
                                 <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/20 to-cyan-500/10"></div>
                                 <svg class="w-6 h-6 relative z-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -189,78 +72,57 @@
                         <div>
                             <span class="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 font-heading">
                                 Investing<span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 dark:from-indigo-400 dark:via-purple-400 dark:to-cyan-400">IQ</span>
-                                <span class="text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">NSE Real-Time</span>
+                                <span class="hidden rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 sm:inline-flex">NSE Real-Time</span>
                             </span>
-                            <span class="text-[11px] text-slate-500 dark:text-slate-400 block -mt-1 font-medium">Algorithmic Momentum & Intelligence Engine</span>
+                            <span class="hidden text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:block">Algorithmic Momentum &amp; Intelligence</span>
                         </div>
                     </a>
                 </div>
 
-                <!-- Navigation Tabs -->
-                <nav class="hidden md:flex items-center space-x-1">
-                    <a href="{{ route('dashboard') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ request()->routeIs('dashboard') ? 'bg-indigo-50 dark:bg-indigo-600/20 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60' }}">
-                        🔥 Momentum Dashboard
-                    </a>
-                    <a href="{{ route('volume-gainers.index') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ request()->routeIs('volume-gainers.*') ? 'bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60' }}">
-                        ⚡ Volume Gainers
-                    </a>
-                    <a href="{{ route('date-matrix.index') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ request()->routeIs('date-matrix.*') ? 'bg-indigo-50 dark:bg-indigo-600/20 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60' }}">
-                        📊 Date Matrix
-                    </a>
-                    <a href="{{ route('re-emergence.index') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ request()->routeIs('re-emergence.*') ? 'bg-blue-50 dark:bg-blue-600/20 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60' }}">
-                        🔄 Re-Emergence
-                    </a>
-                    <a href="{{ route('trading-engine.candidates') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ request()->routeIs('trading-engine.*') ? 'bg-violet-50 dark:bg-violet-500/20 text-violet-700 dark:text-violet-400 border border-violet-200 dark:border-violet-500/30' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60' }}">
-                        🎯 Trading Engine
-                    </a>
-                    <a href="{{ route('risk-calculator.index') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ request()->routeIs('risk-calculator.*') ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60' }}">
-                        🧮 Risk Calculator
-                    </a>
-                    <a href="{{ route('journal.index') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ request()->routeIs('journal.*') ? 'bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60' }}">
-                        📖 Trade Journal
-                    </a>
-                    <a href="{{ route('strategy-simulation.index') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ request()->routeIs('strategy-simulation.*') ? 'bg-teal-50 dark:bg-teal-500/20 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-500/30' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60' }}">
-                        🔬 Strategy Simulator
-                    </a>
-                    <a href="{{ route('pricing.index') }}" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors {{ request()->routeIs('pricing.*') ? 'bg-indigo-50 dark:bg-indigo-600/20 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30' : 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40' }}">
-                        💎 Pricing & Plans
-                    </a>
-                    @if(auth()->check() && auth()->user()->isAdmin())
-                        <a href="{{ route('admin.dashboard') }}" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors {{ request()->routeIs('admin.*') ? 'bg-purple-50 dark:bg-purple-600/20 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-500/30' : 'text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40' }}">
-                            🛡️ Admin Panel
-                        </a>
-                    @endif
-                    <a href="{{ route('archives.index') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ request()->routeIs('archives.*') ? 'bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-200 dark:border-cyan-500/30' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60' }}">
-                        🗂️ Archives
-                    </a>
-                </nav>
+                <button
+                    type="button"
+                    data-modal-open="global-search-dialog"
+                    data-global-search-open
+                    aria-haspopup="dialog"
+                    aria-controls="global-search-dialog"
+                    aria-expanded="false"
+                    aria-keyshortcuts="Control+K Meta+K"
+                    class="mx-4 hidden min-w-0 max-w-sm flex-1 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-left text-sm text-slate-500 transition hover:border-indigo-400 hover:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-950 lg:flex"
+                >
+                    <span class="truncate">Search stocks, sectors, and funds...</span>
+                    <kbd class="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">Ctrl K</kbd>
+                </button>
 
-                <!-- Quick Action Buttons, User Profile & Theme Switcher -->
-                <div class="flex items-center space-x-2">
-                    <!-- Light / Dark Mode Toggle Switch -->
-                    <button id="theme-toggle" onclick="toggleTheme()" 
-                            class="p-2 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors shadow-sm" 
-                            title="Toggle Light / Dark Mode">
-                        <!-- Sun Icon (visible in Dark Mode) -->
+                <div class="ml-auto flex shrink-0 items-center gap-2">
+                    <button
+                        id="theme-toggle"
+                        type="button"
+                        onclick="toggleTheme()"
+                        class="rounded-xl border border-slate-200 bg-white/80 p-2 text-slate-600 shadow-sm transition-colors hover:bg-slate-100 dark:border-slate-700/60 dark:bg-slate-800/80 dark:text-amber-400 dark:hover:bg-slate-700/60"
+                        title="Toggle Light / Dark Mode"
+                        aria-label="Toggle light or dark mode"
+                    >
                         <svg id="theme-toggle-light-icon" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
                         </svg>
-                        <!-- Moon Icon (visible in Light Mode) -->
                         <svg id="theme-toggle-dark-icon" class="w-4 h-4 block dark:hidden text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
                         </svg>
                     </button>
 
-                    <!-- User Account / Auth Dropdown or CTAs -->
+                    <a href="{{ route('pricing.index') }}" class="hidden rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300 sm:inline-block">Plans</a>
                     @auth
                         @php
                             $userBadge = auth()->user()->getTierBadge();
                         @endphp
-                        <a href="{{ route('profile') }}" class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800 hover:border-indigo-400 transition shadow-sm">
+                        @unless(auth()->user()->isElite())
+                            <a href="{{ route('pricing.index') }}" class="hidden items-center gap-1 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-3 py-1.5 text-xs font-bold text-white shadow-md shadow-indigo-500/20 transition hover:opacity-95 sm:flex">⚡ Upgrade</a>
+                        @endunless
+                        <a href="{{ route('profile') }}" class="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1 shadow-sm transition hover:border-indigo-400 dark:border-slate-700/80 dark:bg-slate-800">
                             <span class="text-[10px] font-black px-1.5 py-0.5 rounded-lg {{ $userBadge['bg'] }}">
                                 {{ $userBadge['icon'] }} {{ $userBadge['name'] }}
                             </span>
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-200 max-w-[100px] truncate hidden sm:inline">
+                            <span class="hidden max-w-[100px] truncate text-xs font-bold text-slate-800 dark:text-slate-200 sm:inline">
                                 {{ auth()->user()->name }}
                             </span>
                         </a>
@@ -268,20 +130,22 @@
                         <a href="{{ route('login') }}" class="px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg transition">
                             Sign In
                         </a>
-                        <a href="{{ route('register') }}" class="px-3.5 py-1.5 text-xs font-bold rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-500/20 transition flex items-center gap-1">
+                        <a href="{{ route('register') }}" class="hidden items-center gap-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition hover:from-emerald-500 hover:to-teal-500 sm:flex">
                             <span>🎁</span> Free Trial
                         </a>
                     @endauth
 
-                    <!-- Centralized NSE Sync & Market Status Pill -->
                     @php
                         $sysCalendar = app(\App\Services\TradingCalendarService::class);
                         $sysMarket = $sysCalendar->getMarketStatus();
                         $sysLatestSync = \App\Models\SystemSyncLog::latestSuccessful();
                     @endphp
-                    <button onclick="openSystemSyncModal()" 
-                            class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white/90 dark:bg-slate-800/90 hover:border-indigo-400 dark:hover:border-indigo-500/50 shadow-sm transition text-xs font-semibold text-slate-700 dark:text-slate-200"
-                            title="View Centralized NSE Data Sync Status">
+                    <button
+                        type="button"
+                        onclick="openSystemSyncModal()"
+                        class="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-indigo-400 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:border-indigo-500/50 sm:inline-flex"
+                        title="View Centralized NSE Data Sync Status"
+                    >
                         @if($sysMarket['is_trading_day'])
                             <span class="w-2 h-2 rounded-full {{ $sysMarket['is_open'] ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400' }}"></span>
                         @else
@@ -297,35 +161,59 @@
                     </button>
                 </div>
             </div>
-        </div>
-
-        <!-- Mobile Navigation Menu Subbar -->
-        <div class="md:hidden flex overflow-x-auto space-x-2 px-4 py-2 border-t border-slate-200 dark:border-slate-800 custom-scrollbar text-xs font-medium">
-            <a href="{{ route('dashboard') }}" class="whitespace-nowrap px-3 py-1 rounded {{ request()->routeIs('dashboard') ? 'bg-indigo-600 text-white' : 'text-slate-500 dark:text-slate-400' }}">Dashboard</a>
-            <a href="{{ route('volume-gainers.index') }}" class="whitespace-nowrap px-3 py-1 rounded {{ request()->routeIs('volume-gainers.*') ? 'bg-amber-600 text-white' : 'text-slate-500 dark:text-slate-400' }}">Volume Gainers</a>
-            <a href="{{ route('date-matrix.index') }}" class="whitespace-nowrap px-3 py-1 rounded {{ request()->routeIs('date-matrix.*') ? 'bg-indigo-600 text-white' : 'text-slate-500 dark:text-slate-400' }}">Date Matrix</a>
-            <a href="{{ route('re-emergence.index') }}" class="whitespace-nowrap px-3 py-1 rounded {{ request()->routeIs('re-emergence.*') ? 'bg-blue-600 text-white' : 'text-slate-500 dark:text-slate-400' }}">Re-Emergence</a>
-            <a href="{{ route('trading-engine.candidates') }}" class="whitespace-nowrap px-3 py-1 rounded {{ request()->routeIs('trading-engine.*') ? 'bg-violet-600 text-white' : 'text-slate-500 dark:text-slate-400' }}">Trading Engine</a>
-            <a href="{{ route('risk-calculator.index') }}" class="whitespace-nowrap px-3 py-1 rounded {{ request()->routeIs('risk-calculator.*') ? 'bg-emerald-600 text-white' : 'text-slate-500 dark:text-slate-400' }}">Risk Calculator</a>
-            <a href="{{ route('journal.index') }}" class="whitespace-nowrap px-3 py-1 rounded {{ request()->routeIs('journal.*') ? 'bg-blue-600 text-white' : 'text-slate-500 dark:text-slate-400' }}">Journal</a>
-            <a href="{{ route('strategy-simulation.index') }}" class="whitespace-nowrap px-3 py-1 rounded {{ request()->routeIs('strategy-simulation.*') ? 'bg-teal-600 text-white' : 'text-slate-500 dark:text-slate-400' }}">Simulator</a>
-            <a href="{{ route('pricing.index') }}" class="whitespace-nowrap px-3 py-1 rounded font-bold text-indigo-600 dark:text-indigo-400">💎 Pricing</a>
-            @auth
-                @if(auth()->user()->isAdmin())
-                    <a href="{{ route('admin.dashboard') }}" class="whitespace-nowrap px-3 py-1 rounded font-bold text-purple-600 dark:text-purple-400">🛡️ Admin</a>
-                @endif
-                <a href="{{ route('profile') }}" class="whitespace-nowrap px-3 py-1 rounded text-slate-700 dark:text-slate-300">👤 Profile</a>
-            @else
-                <a href="{{ route('login') }}" class="whitespace-nowrap px-3 py-1 rounded text-slate-700 dark:text-slate-300">🔑 Sign In</a>
-            @endauth
+            <div class="pb-3 lg:hidden">
+                <button
+                    type="button"
+                    data-modal-open="global-search-dialog"
+                    data-global-search-open
+                    aria-haspopup="dialog"
+                    aria-controls="global-search-dialog"
+                    aria-expanded="false"
+                    aria-keyshortcuts="Control+K Meta+K"
+                    class="inline-flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-left text-sm text-slate-500 transition hover:border-indigo-400 hover:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-950"
+                >
+                    <span>Search stocks, sectors, and funds...</span>
+                    <kbd class="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">Ctrl K</kbd>
+                </button>
+            </div>
         </div>
     </header>
 
-    <!-- Global Toast Alert Container -->
-    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+    <aside id="app-sidebar" class="fixed bottom-0 left-0 top-16 z-30 hidden w-64 overflow-y-auto border-r border-slate-200 bg-white/95 transition-[width] dark:border-slate-800 dark:bg-slate-950/95 lg:block">
+        <div class="space-y-5 p-4">
+            <div class="app-sidebar-section px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Workspace</div>
+            <x-ui.module-navigation :modules="$modules" />
+        </div>
+    </aside>
 
-    <!-- Main Content Body -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div id="mobile-nav-drawer" class="fixed inset-0 z-[60] hidden lg:hidden" aria-hidden="true">
+        <button type="button" class="absolute inset-0 h-full w-full bg-slate-950/60 backdrop-blur-sm" aria-label="Close navigation menu" data-drawer-close></button>
+        <aside data-drawer-panel class="relative z-10 h-full w-[min(20rem,85vw)] -translate-x-full overflow-y-auto border-r border-slate-200 bg-white p-4 shadow-2xl transition-transform dark:border-slate-800 dark:bg-slate-950">
+            <div class="mb-6 flex items-center justify-between">
+                <a href="{{ route('dashboard') }}" class="font-heading text-lg font-extrabold text-slate-900 dark:text-white">Investing<span class="text-indigo-600 dark:text-cyan-400">IQ</span></a>
+                <button type="button" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300" aria-label="Close navigation menu" data-drawer-close>Close</button>
+            </div>
+            <x-ui.module-navigation :modules="$modules" />
+            @auth
+                <a href="{{ route('profile') }}" class="mt-6 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                    <span aria-hidden="true">👤</span> Profile &amp; account
+                </a>
+            @else
+                <a href="{{ route('login') }}" class="mt-6 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                    <span aria-hidden="true">→</span> Sign in
+                </a>
+            @endauth
+        </aside>
+    </div>
+
+    <nav class="fixed inset-x-0 bottom-0 z-40 overflow-x-auto border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-18px_rgba(15,23,42,0.35)] backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95 md:hidden" aria-label="Quick navigation">
+        <x-ui.module-navigation :modules="$modules" variant="mobile" />
+    </nav>
+
+    <div id="toast-container" class="pointer-events-none fixed bottom-20 right-5 z-50 flex flex-col space-y-2 md:bottom-5"></div>
+
+    <main id="app-main" class="min-w-0 w-full flex-1 px-4 py-6 pb-24 transition-[padding] sm:px-6 md:pb-6 lg:pl-64">
+        <div class="mx-auto w-full max-w-7xl">
         <!-- Flash session message -->
         @if(session('success'))
             <div class="mb-6 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm font-medium flex items-center justify-between shadow-sm">
@@ -363,11 +251,14 @@
             </div>
         @endif
 
+        @include('layouts._plan-banner')
+
         @yield('content')
+        </div>
     </main>
 
     <!-- Footer -->
-    <footer class="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-950 py-6 text-center text-xs text-slate-600 dark:text-slate-500 transition-colors">
+    <footer id="app-footer" class="border-t border-slate-200 bg-white py-6 pl-0 text-center text-xs text-slate-600 transition-colors dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 lg:pl-64">
         <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div class="flex items-center gap-2">
                 <span class="font-extrabold text-slate-900 dark:text-slate-200">Investing<span class="text-indigo-600 dark:text-cyan-400">IQ</span></span> — Algorithmic Market Momentum & Quantitative Analytics
@@ -382,12 +273,6 @@
 
     <!-- Global JavaScript for Live Download Triggers & Theme Toggling -->
     <script>
-        function toggleTheme() {
-            const isDark = document.documentElement.classList.toggle('dark');
-            localStorage.setItem('theme', isDark ? 'dark' : 'light');
-            showToast(`Switched to ${isDark ? 'Dark' : 'Light'} Mode`, 'success');
-        }
-
         function showToast(message, type = 'success') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
@@ -663,6 +548,270 @@
             </div>
         </div>
     </div>
+
+    <x-ui.modal
+        id="global-search-dialog"
+        title="Search InvestingIQ"
+        description="Search stocks, sectors, and mutual-fund schemes. ISINs are not indexed in the current data catalog."
+        size="max-w-2xl"
+    >
+        <form
+            action="{{ route('dashboard') }}"
+            method="GET"
+            role="search"
+            data-global-search-form
+        >
+            <label for="global-search-input" class="sr-only">Search stocks, sectors, or mutual-fund schemes</label>
+            <div class="relative">
+                <input
+                    id="global-search-input"
+                    type="search"
+                    name="search"
+                    autocomplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="global-search-results"
+                    data-global-search-input
+                    data-search-endpoint="{{ route('api.instrument-suggestions') }}"
+                    placeholder="Type a symbol, company, sector, or scheme..."
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 pr-20 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                >
+                <kbd class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">Esc</kbd>
+            </div>
+        </form>
+        <p data-global-search-status role="status" aria-live="polite" class="mt-3 text-xs text-slate-500 dark:text-slate-400">Type at least two characters to search.</p>
+        <div
+            id="global-search-results"
+            data-global-search-results
+            role="listbox"
+            aria-label="Search suggestions"
+            aria-busy="false"
+            class="mt-3 max-h-[50vh] space-y-1 overflow-y-auto"
+        ></div>
+        <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 pt-3 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            <span><kbd class="rounded border border-slate-300 px-1 dark:border-slate-700">↑</kbd> <kbd class="rounded border border-slate-300 px-1 dark:border-slate-700">↓</kbd> Navigate</span>
+            <span><kbd class="rounded border border-slate-300 px-1 dark:border-slate-700">Enter</kbd> Open result</span>
+            <span><kbd class="rounded border border-slate-300 px-1 dark:border-slate-700">Ctrl K</kbd> Open search</span>
+        </div>
+    </x-ui.modal>
     @stack('scripts')
+    <style>
+        table:not(#matrix-table) thead th[data-sort-enabled="true"] {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        table:not(#matrix-table) thead th[data-sort-enabled="true"]:focus-visible {
+            outline: 2px solid #6366f1;
+            outline-offset: -2px;
+        }
+    </style>
+    <script>
+        (() => {
+            const sortableValue = (cell) => {
+                if (!cell) {
+                    return null;
+                }
+
+                const rawValue = cell.dataset.sortValue || cell.innerText.trim().replace(/\s+/g, ' ');
+                if (!rawValue) {
+                    return null;
+                }
+
+                const isoDate = rawValue.match(/^\d{4}-\d{2}-\d{2}/);
+                const displayDate = rawValue.match(/(?:^|,\s*)(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})/);
+                if (isoDate || displayDate) {
+                    const timestamp = Date.parse(isoDate ? isoDate[0] : displayDate[0].replace(/^,\s*/, ''));
+                    if (!Number.isNaN(timestamp)) {
+                        return { type: 'number', value: timestamp };
+                    }
+                }
+
+                const numericPrefix = rawValue.match(/^[+-]?\s*[₹$]?\s*\d[\d,]*(?:\.\d+)?\s*%?(?=\s|$)/);
+                if (numericPrefix) {
+                    const numericValue = numericPrefix[0].replace(/[,\s₹$%]/g, '');
+                    return { type: 'number', value: Number(numericValue) };
+                }
+
+                return { type: 'text', value: rawValue.toLocaleLowerCase() };
+            };
+
+            const sortTable = (table, header, columnIndex) => {
+                const direction = header.dataset.sortDirection === 'asc' ? 'desc' : 'asc';
+                const multiplier = direction === 'asc' ? 1 : -1;
+
+                Array.from(table.tHead.rows[0].cells).forEach((cell) => {
+                    cell.removeAttribute('aria-sort');
+                    cell.querySelector('[data-sort-indicator]')?.remove();
+                    if (cell.dataset.sortEnabled === 'true') {
+                        cell.setAttribute('aria-label', `Sort by ${cell.dataset.sortLabel}`);
+                    }
+                    if (cell !== header) {
+                        cell.dataset.sortDirection = '';
+                    }
+                });
+
+                header.dataset.sortDirection = direction;
+                header.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending');
+                header.setAttribute('aria-label', `Sort by ${header.dataset.sortLabel} ${direction === 'asc' ? 'ascending' : 'descending'}`);
+                const indicator = document.createElement('span');
+                indicator.dataset.sortIndicator = '';
+                indicator.setAttribute('aria-hidden', 'true');
+                indicator.className = 'ml-1 text-[10px] opacity-70';
+                indicator.textContent = direction === 'asc' ? '↑' : '↓';
+                header.appendChild(indicator);
+
+                Array.from(table.tBodies).forEach((body) => {
+                    const rows = Array.from(body.rows).map((row, index) => ({
+                        row,
+                        index,
+                        value: sortableValue(row.cells[columnIndex]),
+                    }));
+
+                    rows.sort((left, right) => {
+                        if (left.value === null) {
+                            return right.value === null ? left.index - right.index : 1;
+                        }
+                        if (right.value === null) {
+                            return -1;
+                        }
+
+                        let comparison;
+                        if (left.value.type === 'number' && right.value.type === 'number') {
+                            comparison = left.value.value - right.value.value;
+                        } else {
+                            comparison = String(left.value.value).localeCompare(String(right.value.value), undefined, {
+                                numeric: true,
+                                sensitivity: 'base',
+                            });
+                        }
+
+                        return comparison === 0 ? left.index - right.index : comparison * multiplier;
+                    });
+
+                    rows.forEach(({ row }) => body.appendChild(row));
+                });
+            };
+
+            document.querySelectorAll('table:not(#matrix-table) thead').forEach((head) => {
+                const table = head.closest('table');
+                const headerRow = head.rows[0];
+                if (!table || !headerRow) {
+                    return;
+                }
+
+                Array.from(headerRow.cells).forEach((header, columnIndex) => {
+                    const label = header.innerText.trim().replace(/\s+/g, ' ');
+                    if (!label || /^(actions?|operation)$/i.test(label)) {
+                        return;
+                    }
+
+                    header.dataset.sortLabel = label;
+                    header.dataset.sortEnabled = 'true';
+                    header.dataset.sortDirection = '';
+                    header.tabIndex = 0;
+                    header.setAttribute('aria-label', `Sort by ${label}`);
+                    if (!header.title) {
+                        header.title = 'Click to sort';
+                    }
+                    const indicator = document.createElement('span');
+                    indicator.dataset.sortIndicator = '';
+                    indicator.setAttribute('aria-hidden', 'true');
+                    indicator.className = 'ml-1 text-[10px] opacity-40';
+                    indicator.textContent = '↕';
+                    header.appendChild(indicator);
+
+                    header.addEventListener('click', () => sortTable(table, header, columnIndex));
+                    header.addEventListener('keydown', (event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            sortTable(table, header, columnIndex);
+                        }
+                    });
+                });
+
+                const mobileSort = table.closest('[data-data-table]')?.querySelector('[data-table-mobile-sort]');
+                if (mobileSort) {
+                    Array.from(headerRow.cells).forEach((header, columnIndex) => {
+                        if (header.dataset.sortEnabled !== 'true') {
+                            return;
+                        }
+
+                        const option = document.createElement('option');
+                        option.value = String(columnIndex);
+                        option.textContent = header.dataset.sortLabel;
+                        mobileSort.appendChild(option);
+                    });
+                    mobileSort.addEventListener('change', () => {
+                        const columnIndex = Number(mobileSort.value);
+                        const header = headerRow.cells[columnIndex];
+                        if (header?.dataset.sortEnabled === 'true') {
+                            sortTable(table, header, columnIndex);
+                        }
+                        mobileSort.value = '';
+                    });
+                }
+            });
+        })();
+    </script>
+    <script>
+        (() => {
+            document.querySelectorAll('[data-instrument-suggestions]').forEach((input, index) => {
+                const suggestionType = input.dataset.instrumentSuggestions;
+                let datalist = input.list;
+
+                if (!datalist) {
+                    datalist = document.createElement('datalist');
+                    datalist.id = `instrument-suggestions-${index}`;
+                    document.body.appendChild(datalist);
+                    input.setAttribute('list', datalist.id);
+                }
+
+                let debounceTimer;
+                let activeRequest;
+
+                input.addEventListener('input', () => {
+                    window.clearTimeout(debounceTimer);
+                    activeRequest?.abort();
+
+                    const term = input.value.trim();
+                    if (term.length < 2) {
+                        datalist.replaceChildren();
+                        return;
+                    }
+
+                    debounceTimer = window.setTimeout(async () => {
+                        activeRequest = new AbortController();
+
+                        try {
+                            const params = new URLSearchParams({ term, type: suggestionType });
+                            const response = await fetch(`/api/instrument-suggestions?${params}`, {
+                                headers: { Accept: 'application/json' },
+                                signal: activeRequest.signal,
+                            });
+
+                            if (!response.ok) {
+                                throw new Error(`Suggestion request failed with status ${response.status}.`);
+                            }
+
+                            const payload = await response.json();
+                            datalist.replaceChildren(...payload.suggestions.map((suggestion) => {
+                                const option = document.createElement('option');
+                                option.value = suggestion.value;
+                                option.label = [suggestion.label, suggestion.detail].filter(Boolean).join(' — ');
+                                return option;
+                            }));
+                        } catch (error) {
+                            if (error.name !== 'AbortError') {
+                                console.error('Unable to load instrument suggestions:', error);
+                            }
+                        }
+                    }, 200);
+                });
+            });
+        })();
+    </script>
+
 </body>
 </html>
