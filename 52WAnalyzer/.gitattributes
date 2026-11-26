@@ -9,3 +9,15 @@
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore
+
+# Development-only files left out of `git archive` deploy bundles
+/tests export-ignore
+/.agents export-ignore
+/.claude export-ignore
+/.vscode export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/boost.json export-ignore
+/opencode.json export-ignore
+/.mcp.json export-ignore
+/phpunit.xml export-ignore
