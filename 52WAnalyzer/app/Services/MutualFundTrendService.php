@@ -22,14 +22,23 @@ class MutualFundTrendService
         'mutual-funds.facets.v2.months',
     ];
 
+    private const TRANSITION_CACHE_TTL_SECONDS = 3600;
+
     /**
-     * Clear the cached filter facets after holdings are imported.
+     * Bumping this number orphans every cached month-to-month comparison at once.
+     */
+    private const TRANSITION_CACHE_VERSION_KEY = 'mutual-funds.transitions.version';
+
+    /**
+     * Clear the cached filter facets and month comparisons after holdings are imported.
      */
     public static function flushFacetCache(): void
     {
         foreach (self::FACET_CACHE_KEYS as $key) {
             Cache::forget($key);
         }
+
+        Cache::forever(self::TRANSITION_CACHE_VERSION_KEY, (int) Cache::get(self::TRANSITION_CACHE_VERSION_KEY, 1) + 1);
     }
 
     /**
@@ -442,6 +451,33 @@ class MutualFundTrendService
         ?int $schemeCode,
         ?string $amc,
         ?array $focus = null
+    ): Collection {
+        // Comparing two months groups ~160k holdings and takes seconds; holdings only change on import,
+        // so each filter combination is computed once and reused until the next import (or an hour).
+        $cacheKey = 'mutual-funds.transitions.v'.Cache::get(self::TRANSITION_CACHE_VERSION_KEY, 1).'.'
+            .md5(json_encode([$olderMonth, $newerMonth, $category, $search, $marketCategory, $schemeCode, $amc, $focus]));
+
+        $rows = Cache::remember($cacheKey, self::TRANSITION_CACHE_TTL_SECONDS, fn (): array => $this
+            ->queryTransitionRows($olderMonth, $newerMonth, $category, $search, $marketCategory, $schemeCode, $amc, $focus)
+            ->map(fn (object $row): array => (array) $row)
+            ->all());
+
+        return collect($rows)->map(fn (array $row): object => (object) $row);
+    }
+
+    /**
+     * @param  array{id: int|null, name: string, names: array<int, string>}|null  $focus
+     * @return Collection<int, object>
+     */
+    private function queryTransitionRows(
+        string $olderMonth,
+        string $newerMonth,
+        ?string $category,
+        string $search,
+        string $marketCategory,
+        ?int $schemeCode,
+        ?string $amc,
+        ?array $focus
     ): Collection {
         $older = $this->monthChanges($olderMonth, -1, $category, $search, $marketCategory, $schemeCode, $amc, $focus);
         $newer = $this->monthChanges($newerMonth, 1, $category, $search, $marketCategory, $schemeCode, $amc, $focus);

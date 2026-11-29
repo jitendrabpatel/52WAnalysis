@@ -221,6 +221,22 @@ class MutualFundControllerTest extends TestCase
         Cache::flush();
     }
 
+    public function test_a_holdings_import_refreshes_the_cached_month_comparisons(): void
+    {
+        $this->addHolding('Scheme Alpha', '2026-09-01', 'Sep-26', 4.0);
+        $this->addHolding('Scheme Alpha', '2026-10-01', 'Oct-26', 7.0);
+        $user = User::factory()->create();
+        $query = ['category' => 'Small Cap', 'total_periods' => 1, 'target_count' => 1, 'market_category' => 'ALL'];
+
+        $this->actingAs($user)->get(route('mutual-funds.index', $query))->assertOk()->assertSee('+3.00%');
+
+        MutualFundHolding::query()->where('month_label', 'Oct-26')->update(['weight_pct' => 9.0]);
+        $this->actingAs($user)->get(route('mutual-funds.index', $query))->assertOk()->assertSee('+3.00%');
+
+        MutualFundTrendService::flushFacetCache();
+        $this->actingAs($user)->get(route('mutual-funds.index', $query))->assertOk()->assertSee('+5.00%');
+    }
+
     private function seedActivityHoldings(): Stock
     {
         $stock = Stock::create(['symbol' => 'ACTIVECO', 'company_name' => 'Active Company Ltd', 'series' => 'EQ', 'asset_class' => 'EQUITY', 'sector' => 'Chemicals']);
