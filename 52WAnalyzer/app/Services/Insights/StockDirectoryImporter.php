@@ -36,10 +36,15 @@ class StockDirectoryImporter
     {
         $result = $this->importCsv($this->download(self::EQUITY_LIST_URL, 'SYMBOL', 'The exchange equity list')) + ['sectors_filled' => 0];
 
-        try {
-            $result['sectors_filled'] = $this->importSectorsCsv($this->download(self::SECTOR_LIST_URL, 'Industry', 'The Nifty industry list'));
-        } catch (InsightSourceException) {
-            // Sectors are a bonus: the stocks, names and ISINs above are already saved.
+        // Every Nifty index file (broad, sectoral, thematic, strategy, SME) lists its companies'
+        // official industry; together they classify far more stocks than any single list.
+        $files = config('stock_sectors.files', []) ?: [basename(self::SECTOR_LIST_URL)];
+        foreach ($files as $file) {
+            try {
+                $result['sectors_filled'] += $this->importSectorsCsv($this->download(config('stock_sectors.base_url', dirname(self::SECTOR_LIST_URL).'/').$file, 'Industry', 'The Nifty industry list'));
+            } catch (InsightSourceException) {
+                // Sectors are a bonus: the stocks, names and ISINs above are already saved.
+            }
         }
 
         return $result;
@@ -118,9 +123,15 @@ class StockDirectoryImporter
     public function importSectorsCsv(string $csv): int
     {
         $filled = 0;
+        // Index files spell a few sectors differently ("Oil Gas & ..." vs "Oil, Gas & ..."): reuse the spelling already stored.
+        $compact = fn (string $name): string => preg_replace('/[^a-z0-9]/', '', mb_strtolower($name)) ?? $name;
+        $known = DB::table('stocks')->whereNotNull('sector')->where('sector', '!=', '')->distinct()->pluck('sector')
+            ->mapWithKeys(fn (string $sector): array => [$compact($sector) => $sector])->all();
+
         foreach ($this->rows($csv, ['industry', 'symbol']) as $row) {
             $symbol = mb_strtoupper(trim($row['symbol']));
             $industry = trim($row['industry']);
+            $industry = $known[$compact($industry)] ??= $industry;
             if ($symbol === '' || $industry === '') {
                 continue;
             }

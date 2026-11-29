@@ -23,8 +23,8 @@ class SyncStockDirectoryCommand extends Command
             return self::FAILURE;
         }
 
-        $matcher->flush();
-        $this->info("Exchange list has {$result['listed']} equities. Added {$result['created']} missing stocks; filled {$result['names_filled']} names, {$result['isins_filled']} ISINs and {$result['sectors_filled']} sectors.");
+        $linked = $matcher->linkUnlinked();
+        $this->info("Exchange list has {$result['listed']} equities. Added {$result['created']} missing stocks; filled {$result['names_filled']} names, {$result['isins_filled']} ISINs and {$result['sectors_filled']} sectors; linked {$linked} fund holdings to stocks.");
 
         return self::SUCCESS;
     }

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Stock;
+use App\Services\Insights\MutualFundStockMatcher;
 use App\Services\MutualFundTrendService;
 use Carbon\Carbon;
 use Illuminate\Console\Attributes\Description;
@@ -48,6 +49,10 @@ class ImportMutualFundHoldingsCommand extends Command
         }
 
         $this->info("Imported {$totalImported} mutual-fund holding rows from {$files->count()} monthly files.");
+
+        $linked = app(MutualFundStockMatcher::class)->linkUnlinked();
+        $this->line("Linked {$linked} more holding rows to stocks by official company name.");
+        $this->call('mutual-funds:build-flows');
 
         return self::SUCCESS;
     }

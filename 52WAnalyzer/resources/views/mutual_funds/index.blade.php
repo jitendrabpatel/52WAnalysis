@@ -1,6 +1,3 @@
-<div>
-    <!-- Smile, breathe, and go slowly. - Thich Nhat Hanh -->
-</div>
 @extends('layouts.app')
 
 @section('title', 'Mutual Fund Trends - InvestingIQ')
@@ -19,9 +16,12 @@
                 </p>
             </div>
             @if($months->isNotEmpty())
+                <div class="flex shrink-0 flex-col gap-2">
                 <div class="px-4 py-3 rounded-2xl bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700">
                     <div class="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">Latest holdings</div>
                     <div class="mt-1 text-lg font-extrabold text-slate-900 dark:text-white">{{ $months->first()->month_label }}</div>
+                </div>
+                <a href="{{ route('mutual-funds.signals') }}" class="rounded-2xl bg-indigo-600 px-4 py-3 text-center text-sm font-bold text-white shadow hover:bg-indigo-500">🧭 Fund Flow Signals →</a>
                 </div>
             @endif
         </div>
@@ -221,9 +221,7 @@
                                             title="See which fund houses are buying or selling {{ $stockRow['stock_name'] }}"
                                             class="text-left font-bold text-slate-900 underline decoration-dotted decoration-slate-400 underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-600 dark:text-white dark:hover:text-emerald-300">{{ $stockRow['stock_name'] }}</button>
                                     <x-ui.stock-badge :label="$stockRow['market_category']" class="mt-1" />
-                                    @if($stockRow['sector'])
-                                        <x-ui.sector-pill :label="$stockRow['sector']" class="mt-1" />
-                                    @endif
+                                    <x-ui.sector-pill :label="$stockRow['sector']" class="mt-1" />
                                     <x-index-membership-hint :indices="$stockRow['index_names'] ?? []" />
                                     <div class="text-[11px] text-slate-500 dark:text-slate-400">{{ $stockRow['active_periods'] }} active periods</div>
                                 </td>
