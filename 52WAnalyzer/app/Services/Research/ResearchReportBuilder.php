@@ -29,6 +29,7 @@ class ResearchReportBuilder
         private readonly StockDeepDive $deepDive,
         private readonly ResearchNarrator $narrator,
         private readonly ResearchDocuments $documents,
+        private readonly ResearchAnalyst $analyst,
     ) {}
 
     /**
@@ -40,7 +41,9 @@ class ResearchReportBuilder
         $bars = $this->prices->forStock($stock);
         $nifty = $this->prices->nifty();
         $deep = $this->deepDive->build($stock);
-        $peers = $this->peers($stock, $refresh);
+        $analysis = $this->analyst->latest($stock);
+        $a = $analysis['payload'] ?? [];
+        $peers = $this->peers($stock, $refresh, (array) ($a['business']['peers'] ?? []));
 
         $docs = $this->documents->findings($stock);
         $m = $this->metrics($f, $bars);
@@ -49,9 +52,17 @@ class ResearchReportBuilder
         $flags = $this->forensics($m, $f, $docs);
         $scenarios = $this->scenarios($m, $peers);
         $verdict = $this->verdict($m, $scores, $scenarios, $tech);
-        $narrative = $this->narrator->write($stock, $m, $scores, $flags, $tech, $deep, $docs);
+        // The analyst pass writes the summary when it has run; otherwise the short narrator does.
+        $narrative = ($a['verdict']['summary'] ?? '') !== ''
+            ? [
+                'summary' => (string) $a['verdict']['summary'],
+                'thesis' => array_values(array_filter(array_map(fn ($t) => is_array($t) ? trim(($t['point'] ?? '').(($t['assessment'] ?? '') !== '' ? ' ('.$t['assessment'].')' : '')) : (string) $t, (array) ($a['verdict']['thesis'] ?? [])))),
+                'variant' => (string) ($a['verdict']['variant_perception'] ?? ''),
+                'written_by' => 'AI analyst',
+            ]
+            : $this->narrator->write($stock, $m, $scores, $flags, $tech, $deep, $docs);
 
-        $context = compact('stock', 'f', 'm', 'tech', 'scores', 'flags', 'scenarios', 'verdict', 'deep', 'peers', 'narrative', 'docs');
+        $context = compact('stock', 'f', 'm', 'tech', 'scores', 'flags', 'scenarios', 'verdict', 'deep', 'peers', 'narrative', 'docs', 'a', 'analysis');
 
         return [
             'version' => 1,
@@ -82,9 +93,12 @@ class ResearchReportBuilder
                 $bars !== [] ? ['name' => 'Yahoo Finance (daily prices, Nifty 50)', 'url' => null] : null,
                 ['name' => 'InvestingIQ fund-flow, sector, deal and filing data', 'url' => null],
                 ...array_map(fn (array $doc) => ['name' => $doc['title'].' (selected pages read by AI; check the document before relying on it)', 'url' => $doc['url']], array_values($docs)),
+                $analysis !== null ? ['name' => 'Analyst view written by AI ('.$analysis['provider'].', '.Carbon::parse($analysis['created_at'])->format('d M Y').'): judgement and outside context, labelled in the report', 'url' => null] : null,
+                ...array_map(fn (array $source) => ['name' => 'Web: '.$source['title'], 'url' => $source['url']], array_slice($analysis['sources'] ?? [], 0, 10)),
                 ($m['derived_ratios'] ?? false) ? ['name' => 'Market cap, P/E, book value and yields calculated from the published statements and the latest close (the source page left them blank)', 'url' => null] : null,
             ])),
-            'sections' => [
+            'analyst' => $analysis !== null ? ['provider' => $analysis['provider'], 'created_at' => $analysis['created_at']] : null,
+            'sections' => $this->withAnalystView([
                 $this->executiveSummary($context),
                 $this->businessDeepDive($context),
                 $this->businessModel($context),
@@ -105,8 +119,204 @@ class ResearchReportBuilder
                 $this->variantPerception($context),
                 $this->scorecard($context),
                 $this->finalVerdict($context),
-            ],
+            ], $context),
         ];
+    }
+
+    /**
+     * The facts the AI analyst works from: financial history, ratios, checks, technicals, fund flows
+     * and what the company's documents say. Kept compact to fit free-tier model limits.
+     *
+     * @return array<string, mixed>
+     */
+    public function analysisFacts(Stock $stock): array
+    {
+        $f = $this->fundamentals->forStock($stock) ?? [];
+        $bars = $this->prices->forStock($stock);
+        $deep = $this->deepDive->build($stock);
+        $docs = $this->documents->findings($stock);
+        $m = $this->metrics($f, $bars);
+        $tech = $this->technicals($bars, $this->prices->nifty());
+        $scores = $this->scores($m, $tech, $deep);
+        $flags = $this->forensics($m, $f, $docs);
+        $recent = fn (array $series, int $n = 8) => array_slice($series, -$n);
+        $years = $recent($m['years']);
+        $pat = $this->lastValue($m['pat']);
+        $eps = $this->lastValue($m['eps']);
+        $sharesCr = $pat > 0 && $eps > 0 ? $pat / $eps : (($m['market_cap_cr'] && $m['price']) ? $m['market_cap_cr'] / $m['price'] : null);
+
+        return array_filter([
+            'company' => $f['name'] ?? ($stock->company_name ?: $stock->symbol),
+            'nse_symbol' => $stock->symbol,
+            'sector' => $stock->sector,
+            'board' => $stock->marketCategoryLabel(),
+            'about' => isset($f['about']) ? mb_substr((string) $f['about'], 0, 900) : null,
+            'annual_rs_crore' => [
+                'years' => $years,
+                'sales' => $recent($m['sales']), 'operating_profit' => $recent($m['ebitda']), 'opm_pct' => $recent($m['opm']),
+                'net_profit' => $recent($m['pat']), 'eps_rs' => $recent($m['eps']), 'roce_pct' => $recent($m['roce_series']),
+                'operating_cash_flow' => $recent($m['cfo']), 'free_cash_flow' => $recent($m['fcf']), 'borrowings' => $recent($m['borrowings']),
+                'debtor_days' => $recent($m['debtor_days']), 'inventory_days' => $recent($m['inventory_days']), 'cash_conversion_cycle_days' => $recent($m['ccc']),
+            ],
+            'ttm' => ['sales_cr' => $m['sales_ttm'], 'net_profit_cr' => $m['pat_ttm'], 'eps_rs' => $m['eps_ttm']],
+            'recent_quarters' => array_map(fn ($series) => array_slice($series, -6), $m['quarters']['rows'] ?? []) + ['periods' => array_slice($m['quarters']['periods'] ?? [], -6)],
+            'growth_pct' => $m['growth'],
+            'valuation' => [
+                'price_rs' => $m['price'], 'market_cap_cr' => $m['market_cap_cr'], 'pe' => $m['pe'], 'pb' => $m['pb'], 'peg' => $m['peg'],
+                'ev_ebitda' => $m['ev_ebitda'], 'dividend_yield_pct' => $m['dividend_yield'], 'roe_pct' => $m['roe'], 'roce_pct' => $m['roce'],
+                'debt_to_equity' => $m['debt_equity'], 'growth_implied_by_pe_pct' => $m['implied_growth'],
+                'shares_crore' => $sharesCr !== null ? round($sharesCr, 4) : null, 'book_value_per_share_rs' => $m['book_value'],
+                'high_52w' => $m['high_52w'], 'low_52w' => $m['low_52w'],
+            ],
+            'shareholding_pct' => ['periods' => array_slice($m['holding_periods'], -4), 'promoters' => array_slice($m['promoters'], -4), 'fii' => array_slice($m['fii'], -4), 'dii' => array_slice($m['dii'], -4)],
+            'rule_based_scores_out_of_10' => $scores,
+            'forensic_checks' => array_map(fn ($c) => $c['check'].': '.$c['status'].' – '.mb_substr($c['detail'], 0, 140), $flags),
+            'technicals' => ($tech['available'] ?? false) ? array_intersect_key($tech, array_flip(['verdict', 'rsi', 'adx', 'return_1y', 'nifty_1y', 'beta', 'from_high_pct'])) : null,
+            'mutual_funds' => ($deep['flows']['available'] ?? false) ? ['holders' => $deep['flows']['latest']['holders'], 'net_buying_streak_months' => $deep['flows']['streak'], 'latest_month_net_cr' => $deep['flows']['latest']['flow_value_cr']] : null,
+            'sector_fund_flow' => ($deep['sector']['available'] ?? false) ? ['signal' => $deep['sector']['signal'], 'return_20d_vs_sector' => [$deep['sector']['return_20'], $deep['sector']['sector_median_20']]] : null,
+            'screener_pros' => $f['pros'] ?? null,
+            'screener_cons' => $f['cons'] ?? null,
+            'annual_report_findings' => isset($docs['annual_report']) ? $this->trimDeep($docs['annual_report']['analysis'], 2600) : null,
+            'latest_call_findings' => isset($docs['call']) ? $this->trimDeep($docs['call']['analysis'], 1800) : null,
+        ], fn ($value) => $value !== null && $value !== []);
+    }
+
+    /**
+     * Shorten a nested findings array to roughly a character budget (JSON), keeping its shape.
+     */
+    private function trimDeep(array $data, int $budget): array
+    {
+        $json = json_encode($data, JSON_UNESCAPED_UNICODE);
+        while (strlen($json) > $budget && $data !== []) {
+            array_walk_recursive($data, function (&$value): void {
+                if (is_string($value) && mb_strlen($value) > 120) {
+                    $value = mb_substr($value, 0, (int) (mb_strlen($value) * 0.7)).'…';
+                }
+            });
+            $shorter = json_encode($data, JSON_UNESCAPED_UNICODE);
+            if (strlen($shorter) >= strlen($json)) {
+                break;
+            }
+            $json = $shorter;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Add the AI analyst's judgement to the sections it belongs in. Every block is marked "ai" so it
+     * is shown as the analyst's view; outside facts carry their own "AI knowledge" or "Web" tag.
+     *
+     * @param  array<int, array<string, mixed>>  $sections
+     * @return array<int, array<string, mixed>>
+     */
+    private function withAnalystView(array $sections, array $c): array
+    {
+        $a = $c['a'];
+        if ($a === []) {
+            return $sections;
+        }
+        $b = (array) ($a['business'] ?? []);
+        $mg = (array) ($a['management'] ?? []);
+        $o = (array) ($a['outlook'] ?? []);
+        $v = (array) ($a['verdict'] ?? []);
+        $score = fn (?array $item, string $label) => is_array($item) && isset($item['score']) ? [$label, ((int) $item['score']).' / 10', (string) ($item['why'] ?? '')] : null;
+        $tagged = fn ($items) => array_values(array_filter(array_map(fn ($item) => is_array($item) ? ['text' => $this->text($item['text'] ?? null), 'source' => strtolower((string) ($item['source'] ?? 'ai'))] : ['text' => $this->text($item), 'source' => 'ai'], (array) $items), fn ($item) => $item['text'] !== ''));
+        $ratings = fn (array $rows) => ['type' => 'table', 'ai' => true, 'headers' => ['Assessment', 'Score', 'Why'], 'rows' => array_values(array_filter($rows))];
+
+        $add = [];
+        $add[1] = array_values(array_filter([
+            $ratings([$score($b['business_quality'] ?? null, 'Business quality'), $score($b['moat'] ?? null, 'Competitive moat'), $score($mg['management'] ?? null, 'Management quality'), $score($mg['balance_sheet'] ?? null, 'Financial strength')]),
+        ], fn ($block) => $block['rows'] !== []));
+        $add[2] = array_values(array_filter([
+            $this->text($b['business_model'] ?? null) !== '' ? ['type' => 'paragraph', 'ai' => true, 'text' => $this->text($b['business_model'])] : null,
+            $this->text($b['revenue_character'] ?? null) !== '' ? ['type' => 'paragraph', 'ai' => true, 'text' => $this->text($b['revenue_character'])] : null,
+            $this->list($b['characteristics'] ?? []) !== [] ? ['type' => 'bullets', 'ai' => true, 'items' => $this->list($b['characteristics'])] : null,
+            isset($b['customer_concentration']['level']) ? ['type' => 'metrics', 'ai' => true, 'items' => [['Customer concentration risk', strtoupper((string) $b['customer_concentration']['level']).': '.$this->text($b['customer_concentration']['why'] ?? null)]]] : null,
+            $this->list($b['competitive_advantages'] ?? []) !== [] ? ['type' => 'heading', 'ai' => true, 'text' => 'Competitive advantages'] : null,
+            $this->list($b['competitive_advantages'] ?? []) !== [] ? ['type' => 'bullets', 'ai' => true, 'items' => $this->list($b['competitive_advantages'])] : null,
+        ]));
+        $industry = (array) ($b['industry'] ?? []);
+        $rows = array_values(array_filter(array_map(fn ($row) => is_array($row) && $this->text($row['parameter'] ?? null) !== '' ? [$this->text($row['parameter']), $this->text($row['value'] ?? null) ?: '—', $this->sourceLabel($row['source'] ?? 'ai')] : null, (array) ($industry['rows'] ?? []))));
+        $add[5] = array_values(array_filter([
+            $rows !== [] ? ['type' => 'table', 'ai' => true, 'headers' => ['Industry parameter', 'Value', 'Source'], 'rows' => $rows] : null,
+            $tagged($industry['tailwinds'] ?? []) !== [] ? ['type' => 'heading', 'ai' => true, 'text' => 'Tailwinds'] : null,
+            $tagged($industry['tailwinds'] ?? []) !== [] ? ['type' => 'tagged', 'ai' => true, 'items' => $tagged($industry['tailwinds'])] : null,
+            $tagged($industry['headwinds'] ?? []) !== [] ? ['type' => 'heading', 'ai' => true, 'text' => 'Headwinds'] : null,
+            $tagged($industry['headwinds'] ?? []) !== [] ? ['type' => 'tagged', 'ai' => true, 'items' => $tagged($industry['headwinds'])] : null,
+            $this->list($industry['regulation'] ?? []) !== [] ? ['type' => 'heading', 'ai' => true, 'text' => 'Regulation'] : null,
+            $this->list($industry['regulation'] ?? []) !== [] ? ['type' => 'bullets', 'ai' => true, 'items' => $this->list($industry['regulation'])] : null,
+            $this->text($industry['structure'] ?? null) !== '' ? ['type' => 'paragraph', 'ai' => true, 'text' => 'Industry structure: '.$this->text($industry['structure'])] : null,
+            isset($industry['disruption']['level']) ? ['type' => 'callout', 'ai' => true, 'tone' => 'neutral', 'title' => 'Disruption risk: '.strtoupper((string) $industry['disruption']['level']), 'text' => implode(' · ', $this->list($industry['disruption']['risks'] ?? []))] : null,
+        ]));
+        $add[7] = array_values(array_filter([
+            $ratings([$score($mg['management'] ?? null, 'Management quality')]),
+            isset($mg['management']['capital_allocation']['verdict']) ? ['type' => 'metrics', 'ai' => true, 'items' => [['Capital allocation', strtoupper((string) $mg['management']['capital_allocation']['verdict']).': '.$this->text($mg['management']['capital_allocation']['why'] ?? null)]]] : null,
+            $this->list($mg['management']['governance'] ?? []) !== [] ? ['type' => 'bullets', 'ai' => true, 'items' => $this->list($mg['management']['governance'])] : null,
+        ], fn ($block) => $block !== null && ($block['type'] !== 'table' || $block['rows'] !== [])));
+        $add[11] = array_values(array_filter([
+            $this->list($mg['financial_reading'] ?? []) !== [] ? ['type' => 'heading', 'ai' => true, 'text' => 'What the numbers say'] : null,
+            $this->list($mg['financial_reading'] ?? []) !== [] ? ['type' => 'bullets', 'ai' => true, 'items' => $this->list($mg['financial_reading'])] : null,
+            isset($mg['balance_sheet']['score']) ? $ratings([$score($mg['balance_sheet'], 'Balance sheet strength')]) : null,
+        ]));
+        $add[12] = $this->text($mg['red_flags_comment'] ?? null) !== '' ? [['type' => 'paragraph', 'ai' => true, 'text' => $this->text($mg['red_flags_comment'])]] : [];
+        $drivers = array_values(array_filter((array) ($o['growth_drivers'] ?? []), fn ($d) => is_array($d) && $this->text($d['driver'] ?? null) !== ''));
+        $add[14] = array_values(array_filter([
+            $drivers !== [] ? ['type' => 'table', 'ai' => true, 'headers' => ['Growth driver', 'Description', 'Impact', 'Probability', 'Timeline'], 'rows' => array_map(fn ($d) => [$this->text($d['driver']), $this->text($d['description'] ?? null), strtoupper($this->text($d['impact'] ?? null)), $this->text($d['probability'] ?? null), $this->text($d['timeline'] ?? null)], $drivers)] : null,
+            $this->text($o['growth_assessment'] ?? null) !== '' ? ['type' => 'paragraph', 'ai' => true, 'text' => 'Assessment: '.$this->text($o['growth_assessment'])] : null,
+        ]));
+        $add[15] = isset($mg['valuation']['verdict']) ? [['type' => 'callout', 'ai' => true, 'tone' => 'neutral', 'title' => 'Valuation view: '.strtoupper((string) $mg['valuation']['verdict']), 'text' => $this->text($mg['valuation']['why'] ?? null)]] : [];
+        $cases = array_values(array_filter((array) ($o['scenarios'] ?? []), fn ($x) => is_array($x) && isset($x['case'])));
+        $add[17] = $cases === [] ? [] : [
+            ['type' => 'heading', 'ai' => true, 'text' => "Analyst's scenarios (next financial year)"],
+            ['type' => 'table', 'ai' => true, 'headers' => ['Case', 'Probability', 'Revenue (₹ cr)', 'Net margin', 'EPS', 'Valuation', 'Value / share', 'vs today'], 'rows' => array_map(fn ($x) => [
+                $x['case'], $x['probability'].'%', $this->num($x['revenue_cr']), $this->pct($x['pat_margin_pct']), $x['eps'] !== null ? $this->rupee($x['eps']) : '—',
+                $this->times($x['multiple']).' '.($x['method'] === 'PB' ? 'book' : 'earnings').(($x['multiple_capped'] ?? false) ? ' (capped)' : ''), $x['value'] !== null ? $this->rupee($x['value']) : '—', $this->pct($x['upside_pct']),
+            ], $cases)],
+            ['type' => 'bullets', 'ai' => true, 'items' => array_values(array_filter(array_map(fn ($x) => $x['rationale'] !== '' ? $x['case'].': '.$x['rationale'] : null, $cases)))],
+            ['type' => 'paragraph', 'text' => 'The analyst chose the revenue, margin and multiple; EPS and value per share are calculated from the actual share count. Multiples are kept within sensible bounds (P/E 5-60x, P/B 0.3-8x); "capped" marks where the analyst asked for more. The mechanical model above is a cross-check.'],
+        ];
+        $add[18] = $this->text($v['variant_perception'] ?? null) !== '' && $c['narrative']['written_by'] !== 'AI analyst' ? [['type' => 'paragraph', 'ai' => true, 'text' => $this->text($v['variant_perception'])]] : [];
+        $risks = array_values(array_filter((array) ($o['risks'] ?? []), fn ($r) => is_array($r) && $this->text($r['risk'] ?? null) !== ''));
+        $add[19] = $risks === [] ? [] : [
+            ['type' => 'heading', 'ai' => true, 'text' => 'Risk matrix'],
+            ['type' => 'table', 'ai' => true, 'headers' => ['Risk', 'Description', 'Severity', 'Probability'], 'rows' => array_map(fn ($r) => [$this->text($r['risk']), $this->text($r['description'] ?? null), strtoupper($this->text($r['severity'] ?? null)), $this->text($r['probability'] ?? null)], $risks)],
+        ];
+        $wealth = (array) ($v['wealth_creation'] ?? []);
+        $add[20] = array_values(array_filter([
+            $this->text($v['final_view'] ?? null) !== '' ? ['type' => 'paragraph', 'ai' => true, 'text' => $this->text($v['final_view'])] : null,
+            $this->list($v['key_triggers'] ?? []) !== [] || $this->list($v['key_risks'] ?? []) !== [] ? ['type' => 'columns', 'ai' => true, 'columns' => [['title' => 'Key triggers', 'tone' => 'positive', 'items' => $this->list($v['key_triggers'] ?? [])], ['title' => 'Key risks', 'tone' => 'negative', 'items' => $this->list($v['key_risks'] ?? [])]]] : null,
+            isset($wealth['multibagger_pct']) ? ['type' => 'metrics', 'ai' => true, 'items' => [['10-year: chance of a multibagger (2x+)', ((int) $wealth['multibagger_pct']).'%'], ['Chance of 5x', ((int) ($wealth['five_x_pct'] ?? 0)).'%'], ['Chance of 10x', ((int) ($wealth['ten_x_pct'] ?? 0)).'%']]] : null,
+            $this->list($wealth['assumptions'] ?? []) !== [] ? ['type' => 'bullets', 'ai' => true, 'items' => $this->list($wealth['assumptions'])] : null,
+            isset($v['allocation_answer']['answer']) ? ['type' => 'callout', 'ai' => true, 'admin' => true, 'tone' => strtoupper((string) $v['allocation_answer']['answer']) === 'YES' ? 'positive' : 'neutral', 'title' => "Analyst's answer: would I allocate capital today? ".strtoupper((string) $v['allocation_answer']['answer']), 'text' => $this->text($v['allocation_answer']['why'] ?? null)] : null,
+        ]));
+
+        // Where the analyst supplies industry, market or unit-economics context, drop the "awaiting" note.
+        $replacesAwaiting = [3 => $add[2] !== [], 5 => $add[5] !== [], 6 => $add[5] !== []];
+        foreach ($sections as &$section) {
+            $number = $section['number'];
+            if ($replacesAwaiting[$number] ?? false) {
+                $section['blocks'] = array_values(array_filter($section['blocks'], fn ($block) => $block['type'] !== 'awaiting'));
+            }
+            if (($add[$number] ?? []) !== []) {
+                $section['blocks'] = [...$section['blocks'], ['type' => 'heading', 'ai' => true, 'text' => 'Analyst view'], ...$add[$number]];
+                if ($section['status'] === 'awaiting') {
+                    $section['status'] = 'partial';
+                }
+            }
+        }
+        unset($section);
+
+        return $sections;
+    }
+
+    private function sourceLabel(mixed $source): string
+    {
+        return match (strtolower((string) $source)) {
+            'company' => 'Company data',
+            'web' => 'Web search',
+            default => 'AI knowledge',
+        };
     }
 
     // ---------------------------------------------------------------- data
@@ -630,13 +840,15 @@ class ResearchReportBuilder
      *
      * @return array<int, array<string, mixed>>
      */
-    private function peers(Stock $stock, bool $refresh): array
+    private function peers(Stock $stock, bool $refresh, array $suggested = []): array
     {
-        if (blank($stock->sector)) {
+        $symbols = array_values(array_filter(array_map(fn ($peer) => is_array($peer) ? strtoupper(trim((string) ($peer['nse_symbol'] ?? ''))) : '', $suggested)));
+        $ids = $symbols === [] ? [] : Stock::query()->whereIn('symbol', $symbols)->where('id', '!=', $stock->id)->limit(4)->pluck('id')->all();
+        if ($ids === [] && blank($stock->sector)) {
             return [];
         }
         $latest = DB::table('mutual_fund_flows')->max('holding_month');
-        $ids = $latest === null ? [] : DB::table('mutual_fund_flows')
+        $ids = $ids !== [] || $latest === null ? $ids : DB::table('mutual_fund_flows')
             ->join('stocks', 'stocks.id', '=', 'mutual_fund_flows.stock_id')
             ->where('stocks.sector', $stock->sector)
             ->where('stocks.id', '!=', $stock->id)

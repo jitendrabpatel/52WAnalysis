@@ -59,6 +59,18 @@ return [
         'timeout_seconds' => 30,
         // Longest pause between retries when Groq reports a rate limit.
         'max_retry_wait_seconds' => 20,
+        // The larger model used for research-report analysis (better reasoning, same free limits).
+        'research_model' => env('GROQ_RESEARCH_MODEL', 'openai/gpt-oss-120b'),
+    ],
+
+    // Google Gemini (free key at https://aistudio.google.com/apikey). Used first for research reports:
+    // it reads whole documents and can search the web, with sources. Falls back to Groq when absent
+    // or out of its daily free allowance.
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+        'base_url' => 'https://generativelanguage.googleapis.com/v1beta',
+        'timeout_seconds' => 120,
     ],
 
 ];

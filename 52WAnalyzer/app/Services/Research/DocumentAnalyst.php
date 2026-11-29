@@ -2,15 +2,14 @@
 
 namespace App\Services\Research;
 
-use App\Exceptions\LlmException;
-use App\Services\Llm\GroqClient;
+use App\Services\Llm\LlmRouter;
 
 /**
  * Turns passages from annual reports and call transcripts into structured findings with the
  * language model. The model may only use the text it is given; anything not stated is left out.
  *
- * Calls are spaced out to stay inside the API's per-minute token allowance (8,000 on the free
- * tier), and retried after a pause when the API says it is busy.
+ * Calls go through LlmRouter: Gemini when configured, otherwise Groq spaced to its free per-minute
+ * allowance and retried when busy.
  */
 class DocumentAnalyst
 {
@@ -19,13 +18,11 @@ class DocumentAnalyst
         .'If something is not stated in the text, leave the field out or use an empty list; never guess or use outside knowledge. '
         .'Describe; do not give investment advice, ratings or price targets. Keep each item to one or two short sentences. Reply with JSON only.';
 
-    private static ?float $lastCallAt = null;
-
-    public function __construct(private readonly GroqClient $groq) {}
+    public function __construct(private readonly LlmRouter $llm) {}
 
     public function isAvailable(): bool
     {
-        return $this->groq->isConfigured();
+        return $this->llm->isAvailable();
     }
 
     /**
@@ -106,39 +103,10 @@ class DocumentAnalyst
             return [];
         }
 
-        for ($attempt = 1; $attempt <= 4; $attempt++) {
-            $this->pace();
-            try {
-                $reply = $this->groq->chatJson(self::RULES, $task."\n\n--- Document text ---\n".$text, 1600);
-                self::$lastCallAt = microtime(true);
+        // The router uses Gemini when available, else Groq (spaced to its per-minute allowance, with retries).
+        return $this->llm->json(self::RULES, $task.'
 
-                return $reply;
-            } catch (LlmException $exception) {
-                self::$lastCallAt = microtime(true);
-                // Retry when the API is busy or briefly unavailable; give up on a bad key or a bad answer.
-                $retryable = str_contains($exception->getMessage(), 'rate limited') || str_contains($exception->getMessage(), 'temporarily unavailable') || str_contains($exception->getMessage(), 'Could not reach');
-                if ($attempt === 4 || ! $retryable) {
-                    throw $exception;
-                }
-                $this->pause(45);
-            }
-        }
-
-        return [];
-    }
-
-    /** Keep calls about 50 seconds apart: each uses most of a minute's token allowance. */
-    private function pace(): void
-    {
-        if (self::$lastCallAt !== null) {
-            $this->pause((int) ceil(50 - (microtime(true) - self::$lastCallAt)));
-        }
-    }
-
-    private function pause(int $seconds): void
-    {
-        if ($seconds > 0 && ! app()->runningUnitTests()) {
-            sleep($seconds);
-        }
+--- Document text ---
+'.$text, 2500)['data'];
     }
 }

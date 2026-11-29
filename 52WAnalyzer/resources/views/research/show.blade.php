@@ -37,6 +37,8 @@
         </div>
     </div>
 
+    <x-ui.ai-notice what="This report's summaries, document readings, scores and scenarios are" />
+
     @if(session('status'))
         <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300" role="status">{{ session('status') }}</div>
     @endif
@@ -83,7 +85,7 @@
         @if($reading['reading'])
             <div class="flex items-center gap-3 rounded-2xl border border-indigo-400/40 bg-indigo-50 px-4 py-3 text-sm text-indigo-900 dark:bg-indigo-500/10 dark:text-indigo-200" role="status" data-reading-status data-status-url="{{ route('research.status', $stock->symbol) }}">
                 <span class="h-3 w-3 shrink-0 animate-pulse rounded-full bg-indigo-500" aria-hidden="true"></span>
-                <span><strong>Reading the annual report and call transcripts</strong> ({{ $reading['done'] }} of {{ $reading['total'] }} done). This takes a few minutes; the page updates by itself when it finishes, and sections marked “Awaiting Disclosure” fill in.</span>
+                <span><strong>The AI analyst is at work:</strong> reading the annual report and call transcripts ({{ $reading['done'] }} of {{ $reading['total'] }} done){{ $reading['analysing'] ? ', then writing its analysis' : '' }}. This takes a few minutes; the page updates by itself when it finishes.</span>
             </div>
         @elseif($reading['failed'] !== [])
             <div class="rounded-2xl border border-amber-400/50 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="note">
@@ -92,6 +94,12 @@
         @elseif(! $documentsReadable)
             <div class="rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300" role="note">
                 Reading annual reports and transcripts needs a language-model key (GROQ_API_KEY). Without it, those sections link to the documents.
+            </div>
+        @endif
+
+        @if(! empty($report['analyst']))
+            <div class="rounded-2xl border border-violet-400/40 bg-violet-50 px-4 py-3 text-xs text-violet-900 dark:bg-violet-500/10 dark:text-violet-200" role="note">
+                Sections with a <strong>violet bar</strong> are the AI analyst's view ({{ $report['analyst']['provider'] }}, {{ \Carbon\Carbon::parse($report['analyst']['created_at'])->format('d M Y') }}). Outside facts are tagged <strong>AI knowledge</strong> (from the model's training, may be outdated) or <strong>Web</strong> (found by web search; sources listed at the end). Company figures elsewhere come from published filings.
             </div>
         @endif
 
@@ -124,8 +132,9 @@
                         @php
                             $admin = $block['admin'] ?? false;
                         @endphp
-                        <div @class(['rounded-xl border-2 border-dashed border-amber-400/70 p-2' => $admin])>
+                        <div @class(['rounded-xl border-2 border-dashed border-amber-400/70 p-2' => $admin, 'border-l-4 border-violet-400 pl-3' => ($block['ai'] ?? false) && ! $admin])>
                             @if($admin)<div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">Admin only</div>@endif
+                            @if(($block['ai'] ?? false) && $block['type'] === 'heading')<div class="text-[10px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300">🤖 Written by the AI analyst: judgement, check before relying on it</div>@endif
                             @switch($block['type'])
                                 @case('paragraph')
                                     <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-300">{{ $block['text'] }}</p>
@@ -191,6 +200,14 @@
                                         <div class="text-sm font-extrabold text-slate-900 dark:text-white">{{ $block['title'] }}</div>
                                         <p class="mt-1 text-xs text-slate-700 dark:text-slate-300">{{ $block['text'] }}</p>
                                     </div>
+                                    @break
+                                @case('tagged')
+                                    <ul class="space-y-1 text-sm text-slate-700 dark:text-slate-300">
+                                        @foreach($block['items'] as $item)
+                                            <li class="flex gap-2"><span class="text-[#C9A84C]" aria-hidden="true">▸</span><span>{{ $item['text'] }}
+                                                <span class="ml-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold {{ $item['source'] === 'company' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' : ($item['source'] === 'web' ? 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300' : 'bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300') }}">{{ ['company' => 'Company data', 'web' => 'Web'][$item['source']] ?? 'AI knowledge' }}</span></span></li>
+                                        @endforeach
+                                    </ul>
                                     @break
                                 @case('source')
                                     <p class="text-[11px] italic text-slate-500 dark:text-slate-400">{{ $block['text'] }} @if(! empty($block['url']))<a href="{{ $block['url'] }}" target="_blank" rel="noopener noreferrer" class="font-semibold not-italic text-indigo-600 underline dark:text-indigo-300">Open document ↗</a>@endif</p>

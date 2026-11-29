@@ -46,7 +46,7 @@ class ResearchDocumentsTest extends TestCase
         // Generating starts the reading (the queue runs straight away in tests) and regenerates the report.
         $this->actingAs($client)->post(route('research.generate', 'ACMEPHARM'))
             ->assertRedirect(route('research.show', 'ACMEPHARM'))
-            ->assertSessionHas('status', fn (string $status) => str_contains($status, 'being read'));
+            ->assertSessionHas('status', fn (string $status) => str_contains($status, 'reading the annual report'));
 
         $this->assertSame(['done', 'done', 'done'], DB::table('research_documents')->orderBy('id')->pluck('status')->all());
         $this->assertSame(2, DB::table('research_reports')->count());
@@ -65,6 +65,22 @@ class ResearchDocumentsTest extends TestCase
             ->assertSee('HIGH')
             ->assertSee('Source: Annual Report 2025')
             ->assertDontSee('Reading the annual report and call transcripts');
+
+        // The AI analyst's view, labelled, with scenario values worked out from the share count.
+        $page->assertSee('Written by the AI analyst')
+            ->assertSee('Steady margins and returns above 20%.')
+            ->assertSee('7 / 10')
+            ->assertSee('Global fermentation API market')
+            ->assertSee('Web search')
+            ->assertSee('China plus one sourcing shift')
+            ->assertSee('AI knowledge')
+            ->assertSee('New fermentation block')
+            ->assertSee('Risk matrix')
+            ->assertSee('Valuation view: FAIRLY VALUED')
+            ->assertSee('Acme Pharma is a steadily compounding API maker')
+            ->assertDontSee('Quality at a fair price.');
+        // Base case: 260 cr x 12% = 31.2 cr profit over 8 cr shares (30 cr / 3.75 EPS) = 3.90 EPS x 22 = 86.
+        $this->assertEquals(86, collect(DB::table('research_analyses')->value('payload') ? json_decode(DB::table('research_analyses')->value('payload'), true)['outlook']['scenarios'] : [])->firstWhere('case', 'Base')['value']);
 
         $this->actingAs($client)->getJson(route('research.status', 'ACMEPHARM'))
             ->assertOk()
@@ -148,6 +164,48 @@ class ResearchDocumentsTest extends TestCase
                 'analyst_concerns' => ['Pricing pressure in the US.'],
                 'management_tone' => 'confident: orders are ahead of plan',
                 'growth_triggers' => [['name' => 'New injectable plant', 'what' => 'Commissioned in Q1', 'quantified_impact' => 'Rs 200 crore revenue at peak', 'timeline' => 'FY27', 'conviction' => 'HIGH']],
+            ],
+            str_contains($prompt, 'Write the business and industry analysis') => [
+                'business_model' => 'Acme sells fermentation APIs to generic makers under long-term supply contracts.',
+                'revenue_character' => 'Revenue has compounded steadily, pointing to repeat business rather than one-off projects.',
+                'customer_concentration' => ['level' => 'MEDIUM', 'why' => 'Top customers are large generic makers.'],
+                'competitive_advantages' => ['Regulatory approvals in the US and EU.'],
+                'business_quality' => ['score' => 7, 'why' => 'Steady margins and returns above 20%.'],
+                'moat' => ['score' => 6, 'why' => 'Approvals take years to obtain.'],
+                'industry' => [
+                    'rows' => [['parameter' => 'Global fermentation API market', 'value' => 'about USD 5 billion', 'source' => 'web']],
+                    'tailwinds' => [['text' => 'China plus one sourcing shift', 'source' => 'ai']],
+                    'headwinds' => [['text' => 'Price erosion in generics', 'source' => 'company']],
+                    'structure' => 'Competes with Biocon and Divi\'s Laboratories.',
+                    'disruption' => ['level' => 'LOW', 'risks' => ['Synthetic routes replacing fermentation']],
+                ],
+                'peers' => [['name' => 'Peer Pharma', 'nse_symbol' => 'PEERPHARM', 'why' => 'Fermentation APIs']],
+            ],
+            str_contains($prompt, 'Assess management, the financial record and valuation') => [
+                'management' => ['score' => 6, 'why' => 'Steady execution.', 'capital_allocation' => ['verdict' => 'GOOD', 'why' => 'Capex funded from cash flow.'], 'governance' => ['Clean audit opinion.']],
+                'financial_reading' => ['Sales grew from 150 to 220 crore in two years while margins widened.'],
+                'balance_sheet' => ['score' => 8, 'why' => 'Borrowings fell to 5 crore.'],
+                'red_flags_comment' => 'Cash conversion is healthy.',
+                'valuation' => ['verdict' => 'FAIRLY VALUED', 'why' => 'P/E of 25 matches 28% profit growth.'],
+            ],
+            str_contains($prompt, 'Lay out growth drivers, risks and scenarios') => [
+                'growth_drivers' => [['driver' => 'New fermentation block', 'description' => '300 KL capacity by FY27', 'impact' => 'HIGH', 'probability' => 'High', 'timeline' => 'FY27']],
+                'growth_assessment' => 'Capacity doubles by FY27.',
+                'risks' => [['risk' => 'Customer concentration', 'description' => 'Few large buyers', 'severity' => 'MODERATE', 'probability' => 'Medium']],
+                'scenarios' => [
+                    ['case' => 'Bear', 'probability' => 25, 'revenue_cr' => 200, 'pat_margin_pct' => 8, 'valuation_method' => 'PE', 'multiple' => 15, 'rationale' => 'Pricing pressure.'],
+                    ['case' => 'Base', 'probability' => 50, 'revenue_cr' => 260, 'pat_margin_pct' => 12, 'valuation_method' => 'PE', 'multiple' => 22, 'rationale' => 'Capacity ramps up.'],
+                    ['case' => 'Bull', 'probability' => 25, 'revenue_cr' => 300, 'pat_margin_pct' => 14, 'valuation_method' => 'PE', 'multiple' => 28, 'rationale' => 'New approvals.'],
+                ],
+            ],
+            str_contains($prompt, 'Write the summary and verdict') => [
+                'summary' => 'Acme Pharma is a steadily compounding API maker with a clean balance sheet.',
+                'thesis' => [['point' => 'Capacity doubling by FY27', 'assessment' => 'Positive']],
+                'variant_perception' => 'The market may underrate the new capacity.',
+                'wealth_creation' => ['multibagger_pct' => 40, 'five_x_pct' => 10, 'ten_x_pct' => 3, 'assumptions' => ['Margins hold at 12%.']],
+                'key_triggers' => ['Capacity commissioning'], 'key_risks' => ['Price erosion'],
+                'final_view' => 'A quality compounder at a fair price.',
+                'allocation_answer' => ['answer' => 'YES', 'why' => 'Quality at a fair price.'],
             ],
             default => ['summary' => 'Acme Pharma is a profitable drug maker with steady growth.', 'thesis' => ['Profit has grown steadily.'], 'variant' => ''],
         };

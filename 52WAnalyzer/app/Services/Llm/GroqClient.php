@@ -25,7 +25,7 @@ class GroqClient
      *
      * @throws LlmException
      */
-    public function chatJson(string $system, string $user, int $maxTokens = 1500): array
+    public function chatJson(string $system, string $user, int $maxTokens = 1500, ?string $model = null, ?int $timeoutSeconds = null): array
     {
         if (! $this->isConfigured()) {
             throw new LlmException('The sentiment model is not configured (GROQ_API_KEY is missing).', true);
@@ -35,10 +35,10 @@ class GroqClient
         for ($attempt = 1; $attempt <= $attempts; $attempt++) {
             try {
                 $response = Http::withToken((string) config('services.groq.key'))
-                    ->timeout((int) config('services.groq.timeout_seconds', 30))
+                    ->timeout($timeoutSeconds ?? (int) config('services.groq.timeout_seconds', 30))
                     ->acceptJson()
                     ->post(rtrim((string) config('services.groq.base_url'), '/').'/chat/completions', array_filter([
-                        'model' => config('services.groq.model'),
+                        'model' => $model ?? config('services.groq.model'),
                         'temperature' => 0,
                         'max_tokens' => $maxTokens,
                         'reasoning_effort' => config('services.groq.reasoning_effort') ?: null,

@@ -6,6 +6,7 @@ use App\Http\Concerns\RespondsWithJson;
 use App\Jobs\ReadResearchDocuments;
 use App\Models\Stock;
 use App\Services\Research\DocumentAnalyst;
+use App\Services\Research\ResearchAnalyst;
 use App\Services\Research\ResearchDocuments;
 use App\Services\Research\ResearchReportDocx;
 use App\Services\Research\ResearchReports;
@@ -13,6 +14,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -35,21 +37,22 @@ class ResearchReportController extends Controller
             'report' => $latest ? $reports->visibleTo($latest['payload'], $request->user()) : null,
             'generatedAt' => $latest ? Carbon::parse($latest['created_at']) : null,
             'stale' => $latest === null || Carbon::parse($latest['created_at'])->lt(now()->subDays(ResearchReports::FRESH_FOR_DAYS)),
-            'reading' => $documents->progress($stock),
+            'reading' => $this->progress($stock, $documents),
             'documentsReadable' => $analyst->isAvailable(),
         ]);
     }
 
-    public function generate(Request $request, Stock $stock, ResearchReports $reports, ResearchDocuments $documents): RedirectResponse
+    public function generate(Request $request, Stock $stock, ResearchReports $reports, ResearchDocuments $documents, ResearchAnalyst $analyst): RedirectResponse
     {
         @set_time_limit(180);
         $reports->generate($stock, $request->user(), $request->boolean('refresh'));
 
         $message = 'Report generated from the latest published data.';
-        if ($documents->needsReading($stock)) {
+        if ($documents->needsReading($stock) || $analyst->needsAnalysis($stock)) {
             $documents->queue($stock);
+            Cache::put(ReadResearchDocuments::busyKey($stock->id), true, now()->addMinutes(40));
             ReadResearchDocuments::dispatch($stock->id, $request->user()?->id);
-            $message .= ' The annual report and call transcripts are now being read; the report will update in a few minutes.';
+            $message .= ' The AI analyst is now reading the annual report and call transcripts and writing its analysis; the report updates in a few minutes.';
         }
 
         return redirect()->route('research.show', $stock->symbol)->with('status', $message);
@@ -57,7 +60,20 @@ class ResearchReportController extends Controller
 
     public function status(Stock $stock, ResearchDocuments $documents): JsonResponse
     {
-        return $this->jsonSuccess($documents->progress($stock));
+        return $this->jsonSuccess($this->progress($stock, $documents));
+    }
+
+    /**
+     * Document reading progress, plus whether the analyst pass is still running.
+     *
+     * @return array{total: int, done: int, reading: bool, failed: array<int, string>, analysing: bool}
+     */
+    private function progress(Stock $stock, ResearchDocuments $documents): array
+    {
+        $progress = $documents->progress($stock);
+        $analysing = (bool) Cache::get(ReadResearchDocuments::busyKey($stock->id), false);
+
+        return ['reading' => $progress['reading'] || $analysing, 'analysing' => $analysing] + $progress;
     }
 
     public function download(Request $request, Stock $stock, ResearchReports $reports, ResearchReportDocx $docx): BinaryFileResponse|RedirectResponse

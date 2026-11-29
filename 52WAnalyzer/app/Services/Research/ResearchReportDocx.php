@@ -52,6 +52,9 @@ class ResearchReportDocx
         foreach ($report['sections'] as $section) {
             $body .= $this->sectionHeading($section['number'], $section['title'], $section['status']);
             foreach ($section['blocks'] as $block) {
+                if (($block['ai'] ?? false) && $block['type'] === 'heading') {
+                    $body .= $this->paragraph('AI ANALYST VIEW – judgement and outside context; check before relying on it', bold: true, colour: '6D28D9', size: 15, before: 160);
+                }
                 $body .= $this->block($block);
             }
         }
@@ -104,6 +107,7 @@ class ResearchReportDocx
             'columns' => $this->columns($block),
             'callout' => $this->callout($block['title'], $block['text']),
             'awaiting' => $this->awaiting($block),
+            'tagged' => implode('', array_map(fn ($item) => $this->paragraph('▸  '.$item['text'].'  ['.(['company' => 'Company data', 'web' => 'Web'][$item['source']] ?? 'AI knowledge').']', indent: 240), $block['items'])),
             'source' => $this->paragraph($block['text'].(! empty($block['url']) ? ' '.$block['url'] : ''), italic: true, colour: '2E5C8A', size: 15),
             default => '',
         };
