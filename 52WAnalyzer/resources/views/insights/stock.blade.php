@@ -62,6 +62,8 @@
         $needsScan = $canScan && ($lastScan === null || $lastScan->lt(now()->subHours(3)));
         $scanSources = ['nse' => 'NSE announcements', 'bse' => 'BSE announcements', 'deals' => 'NSE bulk & block deals', 'google' => 'Google News', 'press' => 'Moneycontrol, Economic Times, Business Standard, Mint', 'yahoo' => 'Yahoo Finance', 'sector' => 'Sector news', 'ai' => 'AI sentiment scoring'];
     @endphp
+    <x-ui.ai-notice what="The overall reading, news sentiment and highlights on this page are" />
+
     <section id="scan-panel" class="glass-panel rounded-2xl p-4" aria-label="Source scan"
              data-scan-url="{{ route('insights.stock.scan', $stock->symbol) }}" data-auto="{{ $needsScan ? '1' : '0' }}">
         <div class="flex flex-wrap items-center justify-between gap-2">

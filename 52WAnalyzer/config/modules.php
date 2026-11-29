@@ -131,6 +131,21 @@ return [
         'section' => 'Account',
     ],
     [
+        'label' => 'Contact Us',
+        'route' => 'contact.create',
+        'active' => ['contact.*'],
+        'icon' => 'CU',
+        'section' => 'Account',
+    ],
+    [
+        'label' => 'Support Desk',
+        'route' => 'admin.support.index',
+        'active' => ['admin.support.*'],
+        'icon' => 'SD',
+        'section' => 'Account',
+        'admin_only' => true,
+    ],
+    [
         'label' => 'Admin Panel',
         'route' => 'admin.dashboard',
         'active' => ['admin.*'],

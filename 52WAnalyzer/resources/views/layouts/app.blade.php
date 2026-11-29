@@ -285,17 +285,26 @@
 
     <!-- Footer -->
     <footer id="app-footer" class="border-t border-slate-200 bg-white py-6 pl-0 text-center text-xs text-slate-600 transition-colors dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 lg:pl-64">
-        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-                <span class="font-extrabold text-slate-900 dark:text-slate-200">Investing<span class="text-indigo-600 dark:text-cyan-400">IQ</span></span> — Algorithmic Market Momentum & Quantitative Analytics
+        <div class="mx-auto max-w-7xl space-y-3 px-4">
+            <div class="flex flex-col items-center justify-between gap-3 sm:flex-row">
+                <div class="flex items-center gap-2">
+                    <span class="font-extrabold text-slate-900 dark:text-slate-200">Investing<span class="text-indigo-600 dark:text-cyan-400">IQ</span></span> — AI-powered market analytics
+                </div>
+                <nav class="flex items-center gap-4 text-slate-600 dark:text-slate-400" aria-label="Legal">
+                    <a href="{{ route('terms.show') }}" class="font-semibold hover:text-indigo-600 hover:underline dark:hover:text-indigo-300">Terms of use &amp; disclaimer</a>
+                    <span aria-hidden="true">•</span>
+                    <a href="{{ route('contact.create', ['from' => request()->getRequestUri()]) }}" class="font-semibold hover:text-indigo-600 hover:underline dark:hover:text-indigo-300">Contact us / report an error</a>
+                    <span aria-hidden="true">•</span>
+                    <span>Data: NSE, BSE, AMFI, fund houses (end of day, may be delayed)</span>
+                </nav>
             </div>
-            <div class="flex items-center space-x-4 text-slate-600 dark:text-slate-400">
-                <span>Database: <strong class="text-emerald-600 dark:text-emerald-400 font-mono">SQLite / MySQL</strong></span>
-                <span>•</span>
-                <span>Source: <strong class="text-indigo-600 dark:text-indigo-400 font-mono">NSE India Real-Time</strong></span>
-            </div>
+            <p class="mx-auto max-w-5xl text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                <strong class="text-slate-600 dark:text-slate-300">Disclaimer:</strong> {{ config('terms.footer') }}
+            </p>
         </div>
     </footer>
+
+    @include('layouts._terms-consent')
 
     <!-- Global JavaScript for Live Download Triggers & Theme Toggling -->
     <script>

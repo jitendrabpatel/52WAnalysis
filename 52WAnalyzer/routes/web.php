@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminSupportController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BrokerConnectionController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CreditController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DateMatrixController;
@@ -28,6 +30,7 @@ use App\Http\Controllers\ResearchReportController;
 use App\Http\Controllers\RiskCalculatorController;
 use App\Http\Controllers\SimulationLabController;
 use App\Http\Controllers\StrategySimulationController;
+use App\Http\Controllers\TermsController;
 use App\Http\Controllers\TradeJournalController;
 use App\Http\Controllers\TradingEngineController;
 use App\Http\Controllers\VolumeGainersController;
@@ -147,6 +150,10 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
     Route::post('/users/{user}/update-tier', [AdminController::class, 'updateUserTier'])->name('admin.users.update-tier');
     Route::get('/export-transactions', [AdminController::class, 'exportTransactionsCsv'])->name('admin.export-transactions');
 
+    Route::get('/support', [AdminSupportController::class, 'index'])->name('admin.support.index');
+    Route::put('/support/settings', [AdminSupportController::class, 'settings'])->name('admin.support.settings');
+    Route::get('/support/{ticket}', [AdminSupportController::class, 'show'])->name('admin.support.show');
+    Route::put('/support/{ticket}', [AdminSupportController::class, 'update'])->name('admin.support.update');
     Route::get('/features', [FeatureAccessController::class, 'index'])->name('admin.features.index');
     Route::put('/features', [FeatureAccessController::class, 'update'])->name('admin.features.update');
     Route::delete('/features/{feature}', [FeatureAccessController::class, 'reset'])->name('admin.features.reset');
@@ -154,6 +161,20 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
 
 // Public home page (plans for visitors; signed-in users are sent to their dashboard)
 Route::get('/', [HomeController::class, 'index'])->name('home');
+
+// Terms of use: shown at the start of every visit; each decision is logged.
+Route::get('/terms', [TermsController::class, 'show'])->name('terms.show');
+Route::post('/terms/accept', [TermsController::class, 'accept'])->middleware('throttle:30,1')->name('terms.accept');
+Route::post('/terms/decline', [TermsController::class, 'decline'])->middleware('throttle:30,1')->name('terms.decline');
+
+// Contact Us: complaints, data errors, suggestions and feedback, followed by reference number.
+Route::get('/contact', [ContactController::class, 'create'])->name('contact.create');
+Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:5,10')->name('contact.store');
+Route::get('/contact/track', [ContactController::class, 'track'])->name('contact.track');
+Route::post('/contact/track', [ContactController::class, 'lookup'])->middleware('throttle:10,1')->name('contact.lookup');
+Route::get('/contact/requests/{ticket}', [ContactController::class, 'show'])->name('contact.show');
+Route::post('/contact/requests/{ticket}/reply', [ContactController::class, 'reply'])->middleware('throttle:10,1')->name('contact.reply');
+Route::get('/contact/mine', [ContactController::class, 'mine'])->middleware('auth')->name('contact.mine');
 
 // Pricing & Subscription Landing Page (Public)
 Route::get('/pricing', [PricingController::class, 'index'])->name('pricing.index');
