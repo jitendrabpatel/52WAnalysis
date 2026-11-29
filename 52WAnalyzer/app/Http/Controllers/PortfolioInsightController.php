@@ -8,6 +8,7 @@ use App\Models\Stock;
 use App\Models\StockInsight;
 use App\Services\Insights\DailyPortfolioScan;
 use App\Services\Insights\InsightRefresher;
+use App\Services\Insights\StockDeepDive;
 use App\Services\Insights\StockInsightService;
 use App\Services\Insights\TrackedStocks;
 use App\Services\PortfolioService;
@@ -118,15 +119,17 @@ class PortfolioInsightController extends Controller
     /**
      * The full 360 report for one stock.
      */
-    public function show(Request $request, Stock $stock, StockInsightService $insights, PortfolioService $portfolios, TrackedStocks $tracking): View
+    public function show(Request $request, Stock $stock, StockInsightService $insights, PortfolioService $portfolios, TrackedStocks $tracking, StockDeepDive $deepDive): View
     {
         $user = $request->user();
         $report = $insights->build($stock);
 
         $position = null;
+        $positions = [];
         $portfolio = $request->integer('portfolio') ? $user->portfolios()->find($request->integer('portfolio')) : null;
         if ($portfolio !== null) {
             $analysis = $portfolios->analyze($portfolio, $user);
+            $positions = $analysis['positions'];
             $total = array_sum(array_map(static fn (array $row): float => (float) ($row['market_value'] ?? 0), $analysis['positions']));
             foreach ($analysis['positions'] as $row) {
                 if ($row['stock_id'] === $stock->id) {
@@ -143,6 +146,7 @@ class PortfolioInsightController extends Controller
             'report' => $report,
             'position' => $position,
             'portfolio' => $portfolio,
+            'deep' => $deepDive->build($stock, $position, $portfolio, $positions),
             'canScan' => $tracking->mayScan($user, $stock),
             'untrackedMessage' => $tracking->mayScan($user, $stock) ? null : $this->untrackedMessage($request, $tracking),
         ]);
