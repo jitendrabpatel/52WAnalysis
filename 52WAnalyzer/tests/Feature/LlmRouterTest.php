@@ -26,7 +26,7 @@ class LlmRouterTest extends TestCase
         $this->assertSame(['industry' => 'growing'], $reply['data']);
         $this->assertSame([['title' => 'Industry report', 'url' => 'https://example.com/report']], $reply['sources']);
         $this->assertStringContainsString('Gemini', $reply['provider']);
-        Http::assertSent(fn (Request $request) => str_contains($request->url(), 'gemini-2.5-flash:generateContent')
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), 'gemini-3.5-flash:generateContent')
             && $request->header('x-goog-api-key')[0] === 'gemini-test'
             && isset($request['tools'][0]['google_search']));
     }
@@ -46,6 +46,24 @@ class LlmRouterTest extends TestCase
         // Re-pricing stored scenarios keeps the method and the analyst's original multiple.
         $again = app(ResearchAnalyst::class)->priceScenarios($priced, $facts);
         $this->assertEquals([60, 'PB', 600.0], [$again[0]['value'], $again[0]['method'], $again[1]['multiple_asked']]);
+    }
+
+    public function test_when_gemini_web_search_is_out_of_allowance_gemini_answers_without_it(): void
+    {
+        config(['services.gemini.key' => 'gemini-test', 'services.groq.key' => 'groq-test']);
+        Http::preventStrayRequests();
+        Http::fake(['generativelanguage.googleapis.com/*' => fn (Request $request) => isset($request['tools'])
+            ? Http::response(['error' => ['message' => 'quota']], 429)
+            : Http::response(['candidates' => [['content' => ['parts' => [['text' => '{"industry": "growing"}']]]]]])]);
+
+        $first = app(LlmRouter::class)->json('system', 'user', 2000, true);
+        $second = app(LlmRouter::class)->json('system', 'user', 2000, true);
+
+        $this->assertSame([['industry' => 'growing'], 'Google Gemini'], [$first['data'], $first['provider']]);
+        $this->assertSame('Google Gemini', $second['provider']);
+        // The exhausted search is not tried again on the next call.
+        Http::assertSentCount(3);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'api.groq.com'));
     }
 
     public function test_when_gemini_is_out_of_allowance_groqs_larger_model_answers(): void

@@ -3,6 +3,7 @@
 namespace App\Services\Llm;
 
 use App\Exceptions\LlmException;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Sends research tasks to the best free model available: Gemini first (fast, large context, web
@@ -14,6 +15,8 @@ class LlmRouter
 {
     /** Groq calls each use most of a minute's token allowance. */
     private const GROQ_SPACING_SECONDS = 55;
+
+    private const SEARCH_EXHAUSTED_KEY = 'llm.gemini_search_exhausted';
 
     private static ?float $lastGroqCall = null;
 
@@ -33,10 +36,21 @@ class LlmRouter
     {
         $failure = null;
         if ($this->gemini->isConfigured()) {
+            // Web search has its own, smaller free allowance (none on some keys). When it is used up,
+            // Gemini still answers without search; the search is not retried for a few hours.
+            $searchWeb = $searchWeb && ! Cache::has(self::SEARCH_EXHAUSTED_KEY);
             try {
                 return $this->gemini->json($system, $user, max($maxTokens, 4096), $searchWeb) + ['provider' => 'Google Gemini'.($searchWeb ? ' with Google Search' : '')];
             } catch (LlmException $exception) {
                 $failure = $exception;
+            }
+            if ($searchWeb && str_contains($failure->getMessage(), 'rate limited')) {
+                Cache::put(self::SEARCH_EXHAUSTED_KEY, true, now()->addHours(6));
+                try {
+                    return $this->gemini->json($system, $user, max($maxTokens, 4096)) + ['provider' => 'Google Gemini'];
+                } catch (LlmException $exception) {
+                    $failure = $exception;
+                }
             }
         }
 
