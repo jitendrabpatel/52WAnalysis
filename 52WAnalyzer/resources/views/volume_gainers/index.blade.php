@@ -225,7 +225,7 @@
                         <th class="py-3.5 px-4">Symbol & Company</th>
                         <th class="py-3.5 px-4 text-center">1W Volume Spurt</th>
                         <th class="py-3.5 px-4 text-center">2W Volume Spurt</th>
-                        <th class="py-3.5 px-4 text-right">Volume</th>
+                        <th class="py-3.5 px-4 text-right" title="Shares traded that day (L = lakh)">Volume</th>
                         <th class="py-3.5 px-4 text-right">LTP (₹)</th>
                         <th class="py-3.5 px-4 text-right">% Chg</th>
                         <th class="py-3.5 px-4 text-right">Turnover</th>
@@ -272,8 +272,9 @@
                             </td>
 
                             <!-- Volume -->
-                            <td class="py-3 px-4 text-right font-mono text-slate-800 dark:text-slate-300 font-semibold" data-label="Volume">
-                                {{ number_format($g->volume) }}
+                            <td class="py-3 px-4 text-right font-mono text-slate-800 dark:text-slate-300 font-semibold" data-label="Volume" title="{{ number_format($g->volume) }} shares traded">
+                                {{ $g->volume >= 100000 ? number_format($g->volume / 100000, 2).' L' : number_format($g->volume) }}
+                                <span class="block text-[10px] font-normal text-slate-500 dark:text-slate-400">shares</span>
                             </td>
 
                             <!-- LTP -->

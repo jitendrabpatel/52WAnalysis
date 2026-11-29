@@ -39,14 +39,22 @@ class VolumeGainersService
                 default => '★',
             };
 
-            $vol = isset($row['volume']) ? (int) $row['volume'] : null;
+            // NSE's live feed gives today's volume in LAKHS of shares (49.42 = 49.42 lakh) while the
+            // averages are in shares, and its turnover figure does not reliably match. Store shares
+            // (average x spurt when available, which is exact) and turnover worked out as volume x
+            // price in ₹ lakh, like every other source.
             $w1Avg = isset($row['week1AvgVolume']) ? (int) $row['week1AvgVolume'] : null;
             $w1Chg = isset($row['week1volChange']) ? (float) $row['week1volChange'] : null;
             $w2Avg = isset($row['week2AvgVolume']) ? (int) $row['week2AvgVolume'] : null;
             $w2Chg = isset($row['week2volChange']) ? (float) $row['week2volChange'] : null;
             $ltp = isset($row['ltp']) ? (float) $row['ltp'] : null;
             $pChg = isset($row['pChange']) ? (float) $row['pChange'] : null;
-            $turnover = isset($row['turnover']) ? (float) $row['turnover'] : null;
+            $vol = match (true) {
+                $w1Avg > 0 && $w1Chg > 0 => (int) round($w1Avg * $w1Chg),
+                isset($row['volume']) && is_numeric($row['volume']) => (int) round((float) $row['volume'] * 100000),
+                default => null,
+            };
+            $turnover = $vol > 0 && $ltp > 0 ? round($vol * $ltp / 100000, 2) : null;
 
             $attributes = [
                 'volume' => $vol ?: $existing?->volume,
@@ -87,8 +95,105 @@ class VolumeGainersService
         float $minMultiplier = 1.50,
         int $minVolume = 20000
     ): int {
+        $rows = DB::select($this->endOfDaySql(), [
+            $tradeDate,
+            $tradeDate,
+            $tradeDate,
+            $minVolume,
+            $minMultiplier,
+        ]);
+
+        $count = 0;
+        foreach ($rows as $row) {
+            $existing = DailyVolumeGainer::where('stock_id', $row->stock_id)
+                ->whereDate('trade_date', $tradeDate)
+                ->first();
+
+            $attributes = [
+                'volume' => $row->volume,
+                'week1_avg_volume' => $row->week1_avg_volume,
+                'week1_change' => $row->week1_change,
+                'week2_avg_volume' => $row->week2_avg_volume,
+                'week2_change' => $row->week2_change,
+                'ltp' => $row->ltp,
+                'turnover_lakhs' => $row->turnover_lakhs,
+                'sessions_seen' => $existing ? $existing->sessions_seen : 1,
+                'confidence' => $existing ? $existing->confidence : '★',
+            ];
+
+            if ($existing) {
+                $existing->fill($attributes)->save();
+            } else {
+                DailyVolumeGainer::create([
+                    'stock_id' => $row->stock_id,
+                    'trade_date' => $tradeDate,
+                    ...$attributes,
+                ]);
+            }
+
+            $count++;
+        }
+
+        Log::info("Market-wide volume gainer computation for {$tradeDate}: identified {$count} stocks with >= {$minMultiplier}x volume.");
+
+        $this->reconcileWithEndOfDay($tradeDate);
+
+        return $count;
+    }
+
+    /**
+     * NSE's live feed is an intraday snapshot: its volume and spurt can be partial or simply wrong
+     * (a row showed 49 lakh shares for a stock that traded 2 lakh). Once the end-of-day figures for
+     * a date are in, they are final: every row of that date with an end-of-day bar gets the official
+     * volume, averages, spurts and turnover, and rows that closed below their own average volume
+     * are removed, because they were not volume gainers that day.
+     *
+     * @return array{updated: int, removed: int}
+     */
+    public function reconcileWithEndOfDay(string $tradeDate): array
+    {
+        // The same calculation, for every stock that traded that day, without the gainer threshold.
+        $official = collect(DB::select($this->endOfDaySql(), [$tradeDate, $tradeDate, $tradeDate, 0, 0]))->keyBy('stock_id');
+
+        $updated = 0;
+        $removed = 0;
+        foreach (DailyVolumeGainer::query()->whereDate('trade_date', $tradeDate)->get() as $gainer) {
+            $eod = $official->get($gainer->stock_id);
+            if ($eod === null) {
+                continue;
+            }
+            if ((float) $eod->week1_change < 1.0) {
+                $gainer->delete();
+                $removed++;
+
+                continue;
+            }
+            $gainer->fill([
+                'volume' => $eod->volume,
+                'week1_avg_volume' => $eod->week1_avg_volume,
+                'week1_change' => $eod->week1_change,
+                'week2_avg_volume' => $eod->week2_avg_volume,
+                'week2_change' => $eod->week2_change,
+                'ltp' => $eod->ltp,
+                'turnover_lakhs' => $eod->turnover_lakhs,
+            ]);
+            if ($gainer->isDirty()) {
+                $gainer->save();
+                $updated++;
+            }
+        }
+
+        return ['updated' => $updated, 'removed' => $removed];
+    }
+
+    /**
+     * A day's volume and turnover from end-of-day bars, with rolling 5-day (1W) and 10-day (2W)
+     * average volumes before that day. Bindings: date, date, date, minimum volume, minimum 1W spurt.
+     */
+    private function endOfDaySql(): string
+    {
         // Query today's bars and join with rolling 5-day (1W) and 10-day (2W) average volumes
-        $sql = '
+        return '
             SELECT 
                 b.stock_id,
                 b.close AS ltp,
@@ -142,48 +247,5 @@ class VolumeGainersService
               AND (w1.avg_vol_5d > 0 AND (b.volume / w1.avg_vol_5d) >= ?)
             ORDER BY week1_change DESC
         ';
-
-        $rows = DB::select($sql, [
-            $tradeDate,
-            $tradeDate,
-            $tradeDate,
-            $minVolume,
-            $minMultiplier,
-        ]);
-
-        $count = 0;
-        foreach ($rows as $row) {
-            $existing = DailyVolumeGainer::where('stock_id', $row->stock_id)
-                ->whereDate('trade_date', $tradeDate)
-                ->first();
-
-            $attributes = [
-                'volume' => $row->volume,
-                'week1_avg_volume' => $row->week1_avg_volume,
-                'week1_change' => $row->week1_change,
-                'week2_avg_volume' => $row->week2_avg_volume,
-                'week2_change' => $row->week2_change,
-                'ltp' => $row->ltp,
-                'turnover_lakhs' => $row->turnover_lakhs,
-                'sessions_seen' => $existing ? $existing->sessions_seen : 1,
-                'confidence' => $existing ? $existing->confidence : '★',
-            ];
-
-            if ($existing) {
-                $existing->fill($attributes)->save();
-            } else {
-                DailyVolumeGainer::create([
-                    'stock_id' => $row->stock_id,
-                    'trade_date' => $tradeDate,
-                    ...$attributes,
-                ]);
-            }
-
-            $count++;
-        }
-
-        Log::info("Market-wide volume gainer computation for {$tradeDate}: identified {$count} stocks with >= {$minMultiplier}x volume.");
-
-        return $count;
     }
 }
