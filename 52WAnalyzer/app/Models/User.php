@@ -46,7 +46,25 @@ class User extends Authenticatable implements PasskeyUser
             'password' => 'hashed',
             'credit_balance' => 'integer',
             'insights_scanned_on' => 'date',
+            'display_preferences' => 'array',
         ];
+    }
+
+    /**
+     * The user's display settings, with the default for anything they have not chosen.
+     *
+     * @return array<string, string>
+     */
+    public function displaySettings(): array
+    {
+        $saved = (array) ($this->display_preferences ?? []);
+        $settings = [];
+        foreach (config('display.settings') as $key => $setting) {
+            $value = $saved[$key] ?? null;
+            $settings[$key] = is_string($value) && array_key_exists($value, $setting['options']) ? $value : array_key_first($setting['options']);
+        }
+
+        return $settings;
     }
 
     /**

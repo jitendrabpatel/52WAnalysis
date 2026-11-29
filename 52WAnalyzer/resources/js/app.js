@@ -4,7 +4,25 @@ const modalReturnFocus = new WeakMap();
 
 window.toggleTheme = () => {
     const isDark = root.classList.toggle('dark');
-    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    const theme = isDark ? 'dark' : 'light';
+    localStorage.setItem('theme', theme);
+    if (window.displayPrefs) {
+        window.displayPrefs.theme = theme;
+        root.setAttribute('data-theme', theme);
+    }
+
+    // Signed in: remember the choice on the account so every device follows it.
+    if (window.displayThemeUrl) {
+        fetch(window.displayThemeUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+            },
+            body: JSON.stringify({ theme }),
+        }).catch(() => {});
+    }
 
     if (typeof window.showToast === 'function') {
         window.showToast(`Switched to ${isDark ? 'Dark' : 'Light'} Mode`, 'success');

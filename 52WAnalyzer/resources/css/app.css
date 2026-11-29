@@ -171,19 +171,19 @@ html.sidebar-collapsed .app-sidebar-link {
         padding-bottom: 6rem;
     }
 
-    .data-table-region {
+    html:not([data-phone-tables='scroll']) .data-table-region {
         overflow: visible !important;
         border: 0 !important;
         border-radius: 0 !important;
     }
 
-    .financial-data-table {
+    html:not([data-phone-tables='scroll']) .financial-data-table {
         display: block;
         min-width: 0 !important;
         width: 100%;
     }
 
-    .financial-data-table thead {
+    html:not([data-phone-tables='scroll']) .financial-data-table thead {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -195,12 +195,12 @@ html.sidebar-collapsed .app-sidebar-link {
         border: 0;
     }
 
-    .financial-data-table tbody {
+    html:not([data-phone-tables='scroll']) .financial-data-table tbody {
         display: grid;
         gap: 0.75rem;
     }
 
-    .financial-data-table tbody tr:not([data-empty-state]) {
+    html:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.5rem;
@@ -211,13 +211,13 @@ html.sidebar-collapsed .app-sidebar-link {
         box-shadow: 0 1px 3px rgb(15 23 42 / 0.06);
     }
 
-    .dark .financial-data-table tbody tr:not([data-empty-state]) {
+    html.dark:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) {
         border-color: #334155 !important;
         background: #0f172a;
         box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
     }
 
-    .financial-data-table tbody tr:not([data-empty-state]) td {
+    html:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td {
         display: flex;
         min-width: 0;
         flex-direction: column;
@@ -231,11 +231,11 @@ html.sidebar-collapsed .app-sidebar-link {
         text-align: left !important;
     }
 
-    .dark .financial-data-table tbody tr:not([data-empty-state]) td {
+    html.dark:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td {
         background: #111c30;
     }
 
-    .financial-data-table tbody tr:not([data-empty-state]) td:first-child {
+    html:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td:first-child {
         grid-column: 1 / -1;
         display: block;
         border-bottom: 1px solid #e2e8f0 !important;
@@ -244,11 +244,11 @@ html.sidebar-collapsed .app-sidebar-link {
         background: transparent;
     }
 
-    .dark .financial-data-table tbody tr:not([data-empty-state]) td:first-child {
+    html.dark:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td:first-child {
         border-color: #334155 !important;
     }
 
-    .financial-data-table tbody tr:not([data-empty-state]) td:not(:first-child)::before {
+    html:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td:not(:first-child)::before {
         display: block;
         width: 100%;
         margin-bottom: 0.35rem;
@@ -260,17 +260,17 @@ html.sidebar-collapsed .app-sidebar-link {
         text-transform: uppercase;
     }
 
-    .dark .financial-data-table tbody tr:not([data-empty-state]) td:not(:first-child)::before {
+    html.dark:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td:not(:first-child)::before {
         color: #94a3b8;
     }
 
-    .financial-data-table tbody tr[data-empty-state] {
+    html:not([data-phone-tables='scroll']) .financial-data-table tbody tr[data-empty-state] {
         display: block;
         border: 0 !important;
         padding: 0.5rem;
     }
 
-    .financial-data-table tbody tr[data-empty-state] td {
+    html:not([data-phone-tables='scroll']) .financial-data-table tbody tr[data-empty-state] td {
         display: block;
         border: 0 !important;
         padding: 1.5rem !important;
@@ -359,4 +359,87 @@ button[data-loading] {
     .dark .financial-data-table thead th:first-child {
         background-color: #0f172a;
     }
+}
+
+/*
+|--------------------------------------------------------------------------
+| Display settings (config/display.php). Each choice is a data-* attribute on <html>.
+|--------------------------------------------------------------------------
+*/
+
+/* Small print written in pixels follows the chosen text size too (same size at Standard). */
+.text-\[9px\] { font-size: 0.5625rem; }
+.text-\[10px\] { font-size: 0.625rem; }
+.text-\[11px\] { font-size: 0.6875rem; }
+
+/* Text size: everything is sized in rem, so the root size scales the whole page evenly. */
+html[data-text-size='small'] { font-size: 93.75%; }
+html[data-text-size='large'] { font-size: 112.5%; }
+html[data-text-size='xlarge'] { font-size: 125%; }
+
+@media (max-width: 640px) {
+    html[data-text-size='auto'] :is(.text-\[9px\], .text-\[10px\]) { font-size: 0.6875rem; }
+    html[data-text-size='auto'] .text-\[11px\] { font-size: 0.75rem; }
+}
+
+@media (min-width: 1920px) {
+    html[data-text-size='auto'] { font-size: 106.25%; }
+}
+
+/* Font. */
+html[data-font='system'] body,
+html[data-font='system'] :is(h1, h2, h3, h4, .font-heading, .font-sans) {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    letter-spacing: normal;
+}
+
+html[data-font='readable'] body,
+html[data-font='readable'] :is(h1, h2, h3, h4, .font-heading, .font-sans) {
+    font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+    letter-spacing: 0.01em;
+}
+
+html[data-font='serif'] body,
+html[data-font='serif'] :is(h1, h2, h3, h4, .font-heading, .font-sans) {
+    font-family: Georgia, Cambria, 'Times New Roman', serif;
+    letter-spacing: normal;
+}
+
+/* Text weight: every weight one step heavier. */
+html[data-weight='bold'] body { font-weight: 500; }
+html[data-weight='bold'] .font-light { font-weight: 400; }
+html[data-weight='bold'] .font-normal { font-weight: 500; }
+html[data-weight='bold'] .font-medium { font-weight: 600; }
+html[data-weight='bold'] .font-semibold { font-weight: 700; }
+html[data-weight='bold'] .font-bold { font-weight: 800; }
+
+/* High contrast: darker secondary text and stronger borders. */
+html:not(.dark)[data-contrast='high'] .text-slate-400 { color: #475569; }
+html:not(.dark)[data-contrast='high'] .text-slate-500 { color: #334155; }
+html:not(.dark)[data-contrast='high'] .text-slate-600 { color: #1e293b; }
+html:not(.dark)[data-contrast='high'] .text-slate-700 { color: #0f172a; }
+html:not(.dark)[data-contrast='high'] :is(.border-slate-100, .border-slate-200, .divide-slate-100 > *, .divide-slate-200 > *) { border-color: #94a3b8; }
+html:not(.dark)[data-contrast='high'] :is(.glass-card, .glass-panel) { border-color: #94a3b8; }
+html.dark[data-contrast='high'] :is(.text-slate-400, .text-slate-500, .dark\:text-slate-400, .dark\:text-slate-500) { color: #e2e8f0; }
+html.dark[data-contrast='high'] :is(.text-slate-300, .dark\:text-slate-300) { color: #f8fafc; }
+html.dark[data-contrast='high'] :is(.dark\:border-slate-700, .dark\:border-slate-800, .dark\:divide-slate-800 > *) { border-color: #64748b; }
+html.dark[data-contrast='high'] :is(.glass-card, .glass-panel) { border-color: #64748b; }
+
+/* Spacing (tables on tablets and computers; phones use the card layout's own spacing). */
+@media (min-width: 768px) {
+    html[data-density='compact'] .financial-data-table :is(th, td) { padding-top: 0.35rem; padding-bottom: 0.35rem; }
+    html[data-density='spacious'] .financial-data-table :is(th, td) { padding-top: 1rem; padding-bottom: 1rem; }
+}
+
+html[data-density='spacious'] body { line-height: 1.7; }
+html[data-density='compact'] body { line-height: 1.4; }
+
+/* Reduced animations. */
+html[data-motion='reduced'] *,
+html[data-motion='reduced'] *::before,
+html[data-motion='reduced'] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
 }

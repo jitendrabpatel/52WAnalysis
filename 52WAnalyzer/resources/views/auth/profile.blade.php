@@ -124,6 +124,14 @@
         </div>
     </div>
 
+    <a href="{{ route('settings.display') }}" class="glass-card flex items-center justify-between gap-4 rounded-2xl p-5 transition hover:border-indigo-400">
+        <span>
+            <span class="block text-sm font-extrabold text-slate-900 dark:text-white">Display settings</span>
+            <span class="block text-xs text-slate-500 dark:text-slate-400">Theme, text size, font, boldness, contrast, spacing and how tables look on your phone.</span>
+        </span>
+        <span class="text-sm font-bold text-indigo-700 dark:text-indigo-300" aria-hidden="true">→</span>
+    </a>
+
     @include('auth._security')
 
     <!-- Developer Instant Role / Tier Switcher Bar (Demo & Testing Helper) -->

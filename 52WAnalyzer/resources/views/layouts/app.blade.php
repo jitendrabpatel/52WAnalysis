@@ -7,12 +7,30 @@
     <title>@yield('title', 'InvestingIQ - Intelligent Stock Momentum & Analytics')</title>
     
     <!-- Prevent a theme flash while the application stylesheet loads. -->
+    <!-- Display settings (config/display.php): saved on the account when signed in, in this browser otherwise. Light by default. -->
     <script>
-        const themePreference = localStorage.getItem('theme');
-        document.documentElement.classList.toggle(
-            'dark',
-            themePreference === 'dark' || (!themePreference && window.matchMedia('(prefers-color-scheme: dark)').matches),
-        );
+        (() => {
+            const root = document.documentElement;
+            const saved = @json(auth()->user()?->displaySettings());
+            let local = {};
+            try { local = JSON.parse(localStorage.getItem('display') || '{}') || {}; } catch (error) { local = {}; }
+            const prefs = saved ?? { ...local, theme: local.theme ?? (localStorage.getItem('theme') === 'dark' ? 'dark' : 'light') };
+            const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+            const applyTheme = () => root.classList.toggle('dark', prefs.theme === 'dark' || (prefs.theme === 'system' && systemDark.matches));
+
+            applyTheme();
+            systemDark.addEventListener?.('change', applyTheme);
+            Object.entries(prefs).forEach(([key, value]) => root.setAttribute(`data-${key.replace('_', '-')}`, value));
+            if (prefs.font === 'readable') {
+                const font = document.createElement('link');
+                font.rel = 'stylesheet';
+                font.href = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap';
+                document.head.append(font);
+            }
+
+            window.displayPrefs = prefs;
+            window.displayThemeUrl = @json(auth()->check() ? route('settings.display.theme') : null);
+        })();
     </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -110,6 +128,11 @@
                         </svg>
                     </button>
 
+                    @auth
+                        <a href="{{ route('settings.display') }}" class="rounded-xl border border-slate-200 bg-white/80 p-2 text-slate-600 shadow-sm transition-colors hover:bg-slate-100 dark:border-slate-700/60 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700/60" title="Display settings: text size, font, theme" aria-label="Display settings">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h16M4 12h10M4 17h7m9-1v4m-2-2h4" /></svg>
+                        </a>
+                    @endauth
                     <a href="{{ route('pricing.index') }}" class="hidden rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300 sm:inline-block">Plans</a>
                     @auth
                         @php
@@ -197,6 +220,9 @@
             @auth
                 <a href="{{ route('profile') }}" class="mt-6 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
                     <span aria-hidden="true">👤</span> Profile &amp; account
+                </a>
+                <a href="{{ route('settings.display') }}" class="mt-2 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                    <span aria-hidden="true">Aa</span> Display settings
                 </a>
             @else
                 <a href="{{ route('login') }}" class="mt-6 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
