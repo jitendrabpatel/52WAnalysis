@@ -86,7 +86,7 @@ class ReEmergenceController extends Controller
             $allEmergences = array_values(array_filter($allEmergences, function ($item) use ($searchUpper) {
                 return str_contains(strtoupper($item['symbol']), $searchUpper) ||
                        str_contains(strtoupper($item['company_name']), $searchUpper) ||
-                       str_contains(strtoupper($item['sector']), $searchUpper);
+                       str_contains(strtoupper((string) $item['sector']), $searchUpper);
             }));
         }
 
@@ -258,7 +258,7 @@ class ReEmergenceController extends Controller
                             'market_category' => $r->stock->marketCategoryLabel(),
                             'market_category_key' => $r->stock->marketCategoryKey(),
                             'index_names' => $r->stock->marketIndices->pluck('name')->all(),
-                            'sector' => $r->stock->sector ?? 'General',
+                            'sector' => $r->stock->sector,
                             'source' => '52WH',
                             're_entry_date' => $curDate,
                             'formatted_date' => Carbon::parse($curDate)->format('d-M-Y'),
@@ -287,7 +287,7 @@ class ReEmergenceController extends Controller
                                 'market_category' => $r->stock->marketCategoryLabel(),
                                 'market_category_key' => $r->stock->marketCategoryKey(),
                                 'index_names' => $r->stock->marketIndices->pluck('name')->all(),
-                                'sector' => $r->stock->sector ?? 'General',
+                                'sector' => $r->stock->sector,
                                 'source' => '52WH',
                                 're_entry_date' => $curDate,
                                 'formatted_date' => $curDateObj->format('d-M-Y'),
@@ -353,7 +353,7 @@ class ReEmergenceController extends Controller
                             'market_category' => $r->stock->marketCategoryLabel(),
                             'market_category_key' => $r->stock->marketCategoryKey(),
                             'index_names' => $r->stock->marketIndices->pluck('name')->all(),
-                            'sector' => $r->stock->sector ?? 'General',
+                            'sector' => $r->stock->sector,
                             'source' => 'VG',
                             're_entry_date' => $curDate,
                             'formatted_date' => Carbon::parse($curDate)->format('d-M-Y'),

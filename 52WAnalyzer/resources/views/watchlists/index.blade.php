@@ -125,7 +125,7 @@
                                     <td class="py-3 px-4">
                                         <div class="font-extrabold font-mono text-slate-900 dark:text-white">{{ $stock->symbol }}</div>
                                         <div class="text-xs text-slate-500 dark:text-slate-400">{{ $stock->company_name }}</div>
-                                        <div class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">{{ $stock->marketCategoryLabel() }}</div>
+                                        <x-ui.stock-tags :category="$stock->marketCategoryLabel()" :sector="$stock->sector" class="mt-1" />
                                         <x-index-membership-hint :indices="$stock->marketIndices" />
                                     </td>
                                     <td class="py-3 px-4">

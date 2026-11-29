@@ -245,9 +245,7 @@
                                 <span class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs block">
                                     {{ $g->stock->company_name ?? 'Equity' }}
                                 </span>
-                                @if($g->stock->sector)
-                                    <x-ui.sector-pill :label="$g->stock->sector" class="mt-1" />
-                                @endif
+                                <x-ui.sector-pill :label="$g->stock->sector" class="mt-1" />
                                 <x-index-membership-hint :indices="$g->stock->marketIndices" />
                             </td>
 

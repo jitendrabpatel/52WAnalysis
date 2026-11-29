@@ -79,7 +79,7 @@
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                             <td class="py-3 px-4 font-mono font-extrabold text-slate-900 dark:text-white text-base">
                                 {{ $p->stock->symbol }}
-                                <span class="block text-[10px] font-sans font-semibold text-indigo-600 dark:text-indigo-300">{{ $p->stock->marketCategoryLabel() }}</span>
+                                <x-ui.stock-tags :category="$p->stock->marketCategoryLabel()" :sector="$p->stock->sector" class="mt-1 font-sans" />
                                 <x-index-membership-hint :indices="$p->stock->marketIndices" />
                             </td>
 

@@ -453,9 +453,7 @@
                                                 <div class="stock-item-badge mt-1 text-[10px] font-sans font-bold truncate text-left opacity-90">
                                                     {{ $badgeText }}
                                                 </div>
-                                                <div class="mt-1 text-[9px] font-sans font-semibold text-slate-500 dark:text-slate-400">
-                                                    {{ $item['market_category'] }}
-                                                </div>
+                                                <x-ui.stock-tags compact :category="$item['market_category']" :sector="$item['sector'] ?? null" class="mt-1" />
 
                                                 <!-- Bottom Row: LTP & % Change -->
                                                 <div class="stock-item-footer mt-1 flex items-center justify-between text-[10px] font-sans pt-1 border-t border-black/5 dark:border-white/5">
@@ -786,6 +784,18 @@
         document.getElementById('category-list-modal').classList.add('hidden');
     }
 
+
+        // Same board and sector labels as x-ui.stock-tags on every other page.
+        function stockTagsHtml(category, sector) {
+            const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+            const board = category ? `<span class="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">${escape(category)}</span>` : '';
+            const pill = sector && sector !== 'Unclassified'
+                ? `<span class="inline-flex max-w-full items-center rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300"><span class="truncate">${escape(sector)}</span></span>`
+                : `<span class="inline-flex items-center rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400" title="This stock's sector has not been classified yet">Unclassified</span>`;
+
+            return board + pill;
+        }
+
     function renderCategoryModalRows(stockList) {
         const tbody = document.getElementById('cat-modal-tbody');
         const emptyMsg = document.getElementById('cat-modal-empty');
@@ -816,7 +826,7 @@
                     <div class="font-black text-slate-900 dark:text-white font-mono text-xs flex items-center gap-1.5">
                         <span>${stk.symbol}</span>
                     </div>
-                    <div class="text-[10px] text-slate-400 uppercase tracking-wider">${stk.sector || 'General'}</div>
+                    <div class="mt-1 flex flex-wrap gap-1">${stockTagsHtml(stk.market_category, stk.sector)}</div>
                 </td>
                 <td class="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-300 truncate max-w-[180px]" title="${stk.company_name}">
                     ${stk.company_name}

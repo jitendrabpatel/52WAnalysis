@@ -85,7 +85,8 @@ class DateMatrixController extends Controller
                     $categorizedStocks[$cat]['stocks'][$sym] = [
                         'symbol' => $sym,
                         'company_name' => $item['company_name'],
-                        'sector' => $item['sector'] ?? 'General',
+                        'sector' => $item['sector'] ?? null,
+                        'market_category' => $item['market_category'] ?? null,
                         'ltp' => $item['ltp'],
                         'p_change' => $item['p_change'],
                         'badge_text' => $item['badge_text'],

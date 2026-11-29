@@ -389,7 +389,7 @@
                                 <a href="https://www.tradingview.com/chart/?symbol=NSE%3A{{ $trade['symbol'] }}" target="_blank"
                                    class="hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1">
                                     {{ $trade['symbol'] }}
-                                    <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-sans font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ $trade['market_category'] }}</span>
+                                    <x-ui.stock-tags :category="$trade['market_category']" :sector="$trade['sector'] ?? null" class="ml-1 font-sans" />
                                     @if($trade['index_names'] !== [])
                                         <span class="text-[9px] font-sans font-medium text-slate-500 dark:text-slate-400">{{ implode(', ', array_slice($trade['index_names'], 0, 3)) }}</span>
                                     @endif

@@ -239,9 +239,7 @@
                                         <div class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs mt-0.5">
                                             {{ $row->stock->company_name ?? 'Equity' }}
                                         </div>
-                                        @if($row->stock->sector)
-                                            <x-ui.sector-pill :label="$row->stock->sector" class="mt-1" />
-                                        @endif
+                                        <x-ui.sector-pill :label="$row->stock->sector" class="mt-1" />
                                         <x-index-membership-hint :indices="$row->stock->marketIndices" />
                                     </td>
 

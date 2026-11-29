@@ -53,7 +53,7 @@
                             <span class="font-bold text-slate-900 dark:text-white font-mono text-xs group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{{ $tc->stock->symbol }}</span>
                             <span class="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">{{ $tc->source_type === 'BOTH' ? 'CONFLUENCE' : 'ARCHIVE' }}</span>
                         </div>
-                        <div class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">{{ $tc->stock->marketCategoryLabel() }}</div>
+                        <x-ui.stock-tags :category="$tc->stock->marketCategoryLabel()" :sector="$tc->stock->sector" class="mt-1" />
                         <x-index-membership-hint :indices="$tc->stock->marketIndices" />
                         <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">₹{{ number_format($tc->entry_price, 1) }} / SL ₹{{ number_format($tc->stop_loss, 1) }}</div>
                         <div class="text-[10px] text-slate-400 mt-1">{{ $tc->source_label }} · {{ $tc->archive_date }}</div>

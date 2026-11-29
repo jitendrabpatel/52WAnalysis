@@ -112,7 +112,7 @@
                                 <span class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs block">
                                     {{ $c->stock->company_name ?? 'Equity' }}
                                 </span>
-                                <span class="text-[10px] font-semibold text-violet-600 dark:text-violet-300">{{ $c->stock->marketCategoryLabel() }}</span>
+                                <x-ui.stock-tags :category="$c->stock->marketCategoryLabel()" :sector="$c->stock->sector" class="mt-1" />
                                 <x-index-membership-hint :indices="$c->stock->marketIndices" />
                             </td>
 

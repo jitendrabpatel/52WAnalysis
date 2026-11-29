@@ -191,6 +191,7 @@ class StrategySimulationController extends Controller
                     'symbol' => $sig->symbol,
                     'series' => $sig->series,
                     'market_category' => $stocksById->get($sig->stock_id)?->marketCategoryLabel() ?? 'Other',
+                    'sector' => $stocksById->get($sig->stock_id)?->sector,
                     'index_names' => $stocksById->get($sig->stock_id)?->marketIndices->pluck('name')->all() ?? [],
                     'entry_date' => $sigDate,
                     'entry_price' => round($entryPrice, 2),

@@ -201,11 +201,12 @@
                                     @if($position['symbol'])
                                         <div class="text-xs text-slate-500 dark:text-slate-400">{{ $position['instrument_name'] }}</div>
                                     @endif
-                                    @if($position['market_category'])
-                                        <div class="text-[10px] font-semibold text-cyan-700 dark:text-cyan-300">{{ $position['market_category'] }}</div>
+                                    @if($position['asset_type'] === 'EQUITY')
+                                        <x-ui.stock-tags :category="$position['market_category']" :sector="$position['sector']" class="mt-1" />
+                                    @else
+                                        <x-ui.stock-badge label="Mutual fund" class="mt-1" />
                                     @endif
                                     <x-index-membership-hint :indices="$position['index_names'] ?? []" />
-                                    <span class="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ $position['asset_type'] === 'EQUITY' ? $position['sector'] : 'Mutual fund' }}</span>
                                 </td>
                                 <td class="py-3 px-4 text-right font-mono">{{ number_format($position['quantity'], 4) }}</td>
                                 <td class="py-3 px-4 text-right font-mono">₹{{ number_format($position['average_cost'], 2) }}</td>
@@ -259,8 +260,8 @@
                         <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                             @foreach($report['look_through']['stocks'] as $underlying)
                                 <tr>
-                                    <td class="py-2 font-semibold">{{ $underlying['stock_name'] }} <span class="block text-[10px] font-medium text-cyan-700 dark:text-cyan-300">{{ $underlying['market_category'] }}</span><x-index-membership-hint :indices="$underlying['index_names'] ?? []" /></td>
-                                    <td class="py-2 text-slate-500">{{ $underlying['sector'] }}</td>
+                                    <td class="py-2 font-semibold">{{ $underlying['stock_name'] }}@if($underlying['market_category'])<x-ui.stock-badge :label="$underlying['market_category']" class="mt-1 block w-fit" />@endif<x-index-membership-hint :indices="$underlying['index_names'] ?? []" /></td>
+                                    <td class="py-2"><x-ui.sector-pill :label="$underlying['sector']" /></td>
                                     <td class="py-2 text-right font-mono">₹{{ number_format($underlying['fund_exposure'], 2) }}</td>
                                     <td class="py-2 text-right font-mono">₹{{ number_format($underlying['direct_value'], 2) }}</td>
                                 </tr>

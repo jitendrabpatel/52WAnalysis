@@ -210,11 +210,11 @@
                                     <div class="font-black text-slate-900 dark:text-white font-mono text-sm tracking-tight">
                                         {{ $row['symbol'] }}
                                     </div>
-                                    <span class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">{{ $row['market_category'] }}</span>
-                                    <x-index-membership-hint :indices="$row['index_names'] ?? []" />
-                                    <div class="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-0.5">
-                                        {{ $row['sector'] }}
+                                    <div class="mt-1 flex flex-wrap gap-1">
+                                        <x-ui.stock-badge :label="$row['market_category']" />
+                                        <x-ui.sector-pill :label="$row['sector']" />
                                     </div>
+                                    <x-index-membership-hint :indices="$row['index_names'] ?? []" />
                                 </td>
 
                                 <td class="py-3 px-4 font-medium text-slate-700 dark:text-slate-300 truncate max-w-[200px]" title="{{ $row['company_name'] }}">
