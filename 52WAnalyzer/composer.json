@@ -12,7 +12,8 @@
         "laravel/passkeys": "^0.3.0",
         "laravel/socialite": "*",
         "laravel/tinker": "^3.0",
-        "openspout/openspout": "^5.11"
+        "openspout/openspout": "^5.11",
+        "smalot/pdfparser": "^2.14"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

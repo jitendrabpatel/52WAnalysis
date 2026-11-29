@@ -99,6 +99,12 @@ return [
             'group' => 'Portfolio',
             'default' => 'auth',
         ],
+        'research_reports' => [
+            'label' => 'Research reports',
+            'description' => 'Institutional-style 20-section research report per stock (financials, forensic checks, valuation, technicals, scenarios), with a Word download.',
+            'group' => 'Research',
+            'default' => 'pro',
+        ],
         'broker_sync' => [
             'label' => 'Broker portfolio sync',
             'description' => 'Connect a broker through its own secure login page and import holdings automatically. On hold for clients for now: admins only.',

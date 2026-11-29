@@ -31,8 +31,7 @@
             <div class="min-w-0">
                 <h1 class="font-heading text-2xl font-black tracking-tight text-slate-900 dark:text-white">{{ $report['stock']['name'] }} <span class="font-mono text-base font-semibold text-slate-500">{{ $report['stock']['symbol'] }}</span></h1>
                 <div class="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                    @if($report['stock']['market_category'])<span class="rounded-full border border-slate-200 px-2.5 py-0.5 dark:border-slate-700">{{ $report['stock']['market_category'] }}</span>@endif
-                    @if($report['stock']['sector'])<span class="rounded-full border border-slate-200 px-2.5 py-0.5 dark:border-slate-700">{{ $report['stock']['sector'] }}</span>@endif
+                    <x-ui.stock-tags :category="$report['stock']['market_category']" :sector="$report['stock']['sector']" />
                     @if($report['stock']['market_cap_cr'])<span class="rounded-full border border-slate-200 px-2.5 py-0.5 dark:border-slate-700">Market cap ₹{{ number_format($report['stock']['market_cap_cr']) }} Cr</span>@endif
                 </div>
                 <p class="mt-3 max-w-3xl text-sm leading-relaxed text-slate-700 dark:text-slate-300">{{ $report['summary'] }}</p>
@@ -43,6 +42,9 @@
                     <div class="text-xl font-black">{{ strtoupper($report['label']) }}</div>
                     <div class="font-mono text-xs tabular-nums">{{ $report['score'] > 0 ? '+' : '' }}{{ number_format($report['score'], 2) }} · {{ $report['confidence_label'] }} confidence</div>
                 </div>
+                @feature('research_reports')
+                    <a href="{{ route('research.show', $stock->symbol) }}" class="rounded-xl border border-amber-400/60 bg-[#1B2A4A] px-4 py-2 text-xs font-bold text-white shadow hover:bg-[#24375f]">📑 Full research report</a>
+                @endfeature
                 @if($canScan)
                     <button type="button" id="scan-button" class="hidden rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-indigo-500 disabled:cursor-progress disabled:opacity-70">↻ Scan latest sources</button>
                     <noscript>
@@ -96,8 +98,13 @@
                 <x-ui.kpi-card label="Unrealised P&L" :value="$position['unrealized_pnl'] !== null ? $money($position['unrealized_pnl']) : '—'" :trend="($position['unrealized_pnl'] ?? 0) >= 0 ? 'positive' : 'negative'" />
                 <x-ui.kpi-card label="Share of portfolio" :value="$position['weight_pct'] !== null ? $position['weight_pct'].'%' : '—'" />
             </div>
+            @if($deep['position'])
+                @include('insights._deep', ['part' => 'position'])
+            @endif
         </section>
     @endif
+
+    @include('insights._deep', ['part' => 'watch'])
 
     <section aria-label="Key highlights">
         <h2 class="mb-3 text-sm font-bold text-slate-900 dark:text-white">Key highlights</h2>
@@ -235,6 +242,8 @@
         @endforeach
     </section>
 
+    @include('insights._deep', ['part' => 'risk'])
+
     {{-- Price trend --}}
     <section class="glass-panel rounded-2xl p-5" aria-label="Price trend">
         <h2 class="text-sm font-bold text-slate-900 dark:text-white">📈 Price trend</h2>
@@ -288,6 +297,9 @@
             <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ $c['institutional']['headline'] }}</p>
         @endif
     </section>
+
+    @include('insights._deep', ['part' => 'flows'])
+    @include('insights._deep', ['part' => 'sector'])
 
     {{-- Deals --}}
     <section class="glass-panel rounded-2xl p-5" aria-label="Bulk and block deals">

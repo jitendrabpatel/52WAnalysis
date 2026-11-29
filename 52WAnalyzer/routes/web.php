@@ -8,7 +8,9 @@ use App\Http\Controllers\BrokerConnectionController;
 use App\Http\Controllers\CreditController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DateMatrixController;
+use App\Http\Controllers\DisplaySettingsController;
 use App\Http\Controllers\FeatureAccessController;
+use App\Http\Controllers\FundFlowSignalController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstrumentSuggestionController;
@@ -22,6 +24,7 @@ use App\Http\Controllers\PortfolioInsightController;
 use App\Http\Controllers\PricingController;
 use App\Http\Controllers\ReEmergenceController;
 use App\Http\Controllers\RegistrationController;
+use App\Http\Controllers\ResearchReportController;
 use App\Http\Controllers\RiskCalculatorController;
 use App\Http\Controllers\SimulationLabController;
 use App\Http\Controllers\StrategySimulationController;
@@ -75,8 +78,14 @@ Route::middleware('auth')->prefix('account/phone')->name('phone.')->group(functi
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [AuthController::class, 'profile'])->name('profile');
     Route::get('/profile/switch-tier', [AuthController::class, 'switchTierDev'])->name('profile.switch-tier');
+    Route::get('/settings/display', [DisplaySettingsController::class, 'edit'])->name('settings.display');
+    Route::put('/settings/display', [DisplaySettingsController::class, 'update'])->name('settings.display.update');
+    Route::post('/settings/display/theme', [DisplaySettingsController::class, 'theme'])->middleware('throttle:30,1')->name('settings.display.theme');
 
     Route::get('/mutual-funds', [MutualFundController::class, 'index'])->middleware('feature:mutual_funds')->name('mutual-funds.index');
+    Route::get('/mutual-funds/signals', [FundFlowSignalController::class, 'index'])->middleware('feature:mutual_funds')->name('mutual-funds.signals');
+    Route::get('/mutual-funds/signals/schemes', [FundFlowSignalController::class, 'schemes'])->middleware(['feature:mutual_funds', 'throttle:120,1'])->name('mutual-funds.signals.schemes');
+    Route::get('/mutual-funds/signals/sector', [FundFlowSignalController::class, 'sectorStocks'])->middleware(['feature:mutual_funds', 'throttle:120,1'])->name('mutual-funds.signals.sector');
     Route::get('/mutual-funds/stock-activity', [MutualFundController::class, 'stockActivity'])->middleware(['feature:mutual_funds', 'throttle:120,1'])->name('mutual-funds.stock-activity');
 
     Route::prefix('portfolio')->name('portfolio.')->middleware('feature:portfolio')->group(function () {
@@ -99,6 +108,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/stocks/{stock:symbol}/insights/scan', [PortfolioInsightController::class, 'scanStock'])->middleware('throttle:10,1')->name('insights.stock.scan');
         Route::post('/stocks/{stock:symbol}/track', [PortfolioInsightController::class, 'track'])->middleware('throttle:30,1')->name('insights.stock.track');
         Route::post('/stocks/{stock:symbol}/insights/refresh', [PortfolioInsightController::class, 'refreshStock'])->middleware('throttle:10,1')->name('insights.stock.refresh');
+    });
+
+    // Institutional-style research reports (ratings and target prices are shown to the admin only).
+    Route::middleware('feature:research_reports')->group(function () {
+        Route::get('/stocks/{stock:symbol}/research', [ResearchReportController::class, 'show'])->name('research.show');
+        Route::post('/stocks/{stock:symbol}/research', [ResearchReportController::class, 'generate'])->middleware('throttle:6,1')->name('research.generate');
+        Route::get('/stocks/{stock:symbol}/research/download', [ResearchReportController::class, 'download'])->middleware('throttle:20,1')->name('research.download');
+        Route::get('/stocks/{stock:symbol}/research/status', [ResearchReportController::class, 'status'])->middleware('throttle:60,1')->name('research.status');
     });
 
     // Broker portfolio sync: the user logs in on the broker's own site (OAuth); no passwords pass through us.

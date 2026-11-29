@@ -28,3 +28,7 @@ Thumbs.db
 
 # Local broker credentials: never commit
 /AngelConnect/
+
+# Generated research reports and Office lock files
+/database/*.docx
+~$*
