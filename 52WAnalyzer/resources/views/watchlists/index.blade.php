@@ -99,18 +99,24 @@
                 </div>
             </div>
 
+            @if(($watchlist->hidden_by_filter ?? 0) > 0)
+                <p class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200" role="status">
+                    {{ $watchlist->hidden_by_filter }} {{ $watchlist->hidden_by_filter === 1 ? 'stock is' : 'stocks are' }} hidden by the {{ $marketCategories[$marketCategory] }} filter.
+                    <a href="{{ route('watchlists.index', ['market_category' => 'ALL']) }}" class="font-bold underline">Show all</a>
+                </p>
+            @endif
             @if($watchlist->stocks->isEmpty())
                 <div class="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
                     {{ $watchlist->stocks_count > 0 ? 'No stocks in this watchlist match the selected market category.' : 'No stocks yet. Add a symbol from the existing stock database to start tracking indicators.' }}
                 </div>
             @else
-                <x-ui.data-table label="Watchlist stocks" export-name="watchlists-watchlist-stocks">
+                <x-ui.data-table :own-data="true" label="Watchlist stocks" export-name="watchlists-watchlist-stocks">
                         <thead>
                             <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                                 <th class="py-3 px-4">Symbol</th>
                                 <th class="py-3 px-4">52-week high</th>
                                 <th class="py-3 px-4">Volume gainer</th>
-                                <th class="py-3 px-4">MF weight trend</th>
+                                <th class="py-3 px-4">Mutual-fund activity</th>
                                 <th class="py-3 px-4 text-right">Action</th>
                             </tr>
                         </thead>
@@ -142,7 +148,7 @@
                                         @if($volume)
                                             <span class="inline-flex flex-col">
                                                 <span class="font-bold text-amber-700 dark:text-amber-300">{{ number_format((float) $volume->week1_change, 2) }}× weekly volume</span>
-                                                <small class="text-[11px] text-slate-500 dark:text-slate-400">{{ $volume->trade_date->format('d M Y') }} · {{ number_format((int) $volume->volume) }} shares</small>
+                                                <small class="text-[11px] text-slate-500 dark:text-slate-400">{{ $volume->trade_date->format('d M Y') }}@if((int) $volume->volume > 0) · {{ number_format((int) $volume->volume) }} shares @endif</small>
                                             </span>
                                         @else
                                             <span class="text-xs text-slate-400">No volume signal</span>
@@ -150,14 +156,30 @@
                                     </td>
                                     <td class="py-3 px-4">
                                         @if($fundSignal)
+                                            @php
+                                                $pct = $fundSignal->change_pct;
+                                                $tone = $pct === null ? 'text-emerald-700 dark:text-emerald-300' : ($pct > 0.05 ? 'text-emerald-700 dark:text-emerald-300' : ($pct < -0.05 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300'));
+                                            @endphp
                                             <span class="inline-flex flex-col">
-                                                <span class="font-bold {{ $fundSignal->change > 0.005 ? 'text-sky-700 dark:text-sky-300' : ($fundSignal->change < -0.005 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300') }}">
-                                                    {{ $fundSignal->change > 0 ? '+' : '' }}{{ number_format($fundSignal->change, 2) }} pts
+                                                <span class="font-bold {{ $tone }}">
+                                                    @if($pct === null)
+                                                        New: funds started holding
+                                                    @elseif(abs($pct) < 0.05)
+                                                        Unchanged
+                                                    @else
+                                                        Funds {{ $pct > 0 ? 'added' : 'cut' }} {{ number_format(abs($pct), 1) }}%
+                                                    @endif
                                                 </span>
-                                                <small class="text-[11px] text-slate-500 dark:text-slate-400">{{ $fundSignal->previous_month }} → {{ $fundSignal->latest_month }}</small>
+                                                <small class="text-[11px] text-slate-500 dark:text-slate-400">
+                                                    {{ $fundSignal->buyers }} buying · {{ $fundSignal->sellers }} selling · {{ $fundSignal->holders }} holding
+                                                    @if(abs($fundSignal->flow_value_cr) >= 0.1)
+                                                        · ₹{{ number_format(abs($fundSignal->flow_value_cr), 1) }} cr net {{ $fundSignal->flow_value_cr > 0 ? 'bought' : 'sold' }}
+                                                    @endif
+                                                </small>
+                                                <small class="text-[10px] text-slate-400">Active funds, shares · {{ $fundSignal->previous_month }} → {{ $fundSignal->latest_month }}</small>
                                             </span>
                                         @else
-                                            <span class="text-xs text-slate-400">No matched monthly holding</span>
+                                            <span class="text-xs text-slate-400">No active fund holds it</span>
                                         @endif
                                     </td>
                                     <td class="py-3 px-4 text-right">

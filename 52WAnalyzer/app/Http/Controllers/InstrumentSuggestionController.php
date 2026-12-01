@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Stock;
+use App\Services\SiteSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,7 +12,7 @@ use Illuminate\Validation\Rule;
 
 class InstrumentSuggestionController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, SiteSearch $siteSearch): JsonResponse
     {
         $validated = $request->validate([
             'term' => ['required', 'string', 'min:2', 'max:100'],
@@ -47,7 +48,7 @@ class InstrumentSuggestionController extends Controller
                     'value' => $stock->symbol,
                     'label' => $stock->company_name ?: $stock->symbol,
                     'detail' => $details,
-                    'url' => route('dashboard', ['search' => $stock->symbol]),
+                    'url' => route('search', ['q' => $stock->symbol]),
                 ]);
             }
         }
@@ -96,7 +97,19 @@ class InstrumentSuggestionController extends Controller
                     'value' => $sector->sector,
                     'label' => $sector->sector,
                     'detail' => 'Sector',
-                    'url' => route('dashboard', ['search' => $sector->sector]),
+                    'url' => route('search', ['q' => $sector->sector]),
+                ]);
+            }
+        }
+
+        if ($term !== '' && $type === 'all') {
+            foreach ($siteSearch->pages($term, $request->user()) as $page) {
+                $suggestions->push([
+                    'type' => 'page',
+                    'value' => $page['locked'] ? ($page['tier'] ? $page['tier'].' plan' : 'Sign in') : '',
+                    'label' => $page['label'],
+                    'detail' => $page['detail'],
+                    'url' => $page['url'],
                 ]);
             }
         }

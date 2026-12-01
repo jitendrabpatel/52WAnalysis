@@ -2,6 +2,8 @@
 
 use App\Http\Middleware\CheckSubscriptionTier;
 use App\Http\Middleware\EnsureFeatureEnabled;
+use App\Http\Middleware\EnsureResearchClientOnboarded;
+use App\Http\Middleware\RunBackgroundTasksWithoutCron;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,9 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(append: [RunBackgroundTasksWithoutCron::class]);
         $middleware->alias([
             'check.tier' => CheckSubscriptionTier::class,
             'feature' => EnsureFeatureEnabled::class,
+            'research.client' => EnsureResearchClientOnboarded::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

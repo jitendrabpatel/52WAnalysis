@@ -67,11 +67,65 @@
         </div>
     </div>
 
+    <!-- Filters, page size and bulk download (admin only) -->
+    <div class="glass-card space-y-4 rounded-2xl p-4">
+        <form method="GET" action="{{ route('archives.index') }}" class="flex flex-wrap items-end gap-3">
+            <label class="space-y-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+                <span class="block">From</span>
+                <input type="date" name="from" value="{{ $filters['from'] }}" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+            </label>
+            <label class="space-y-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+                <span class="block">To</span>
+                <input type="date" name="to" value="{{ $filters['to'] }}" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+            </label>
+            <label class="space-y-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+                <span class="block">Status</span>
+                <select name="status" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                    @foreach(['ALL' => 'All', ...$statuses->mapWithKeys(fn ($status) => [$status => ucwords(strtolower(str_replace('_', ' ', $status)))])->all()] as $value => $label)
+                        <option value="{{ $value }}" @selected($filters['status'] === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="space-y-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+                <span class="block">Rows per page</span>
+                <select name="per_page" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                    @foreach(\App\Http\Controllers\ArchiveController::PAGE_SIZES as $size)
+                        <option value="{{ $size }}" @selected($filters['per_page'] === $size)>{{ $size }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-indigo-500">Apply</button>
+            <a href="{{ route('archives.index') }}" class="rounded-lg px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">Clear</a>
+        </form>
+
+        <form id="archives-bulk-form" method="GET" action="{{ route('archives.bulk-download') }}" class="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <span class="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Bulk download (ZIP)</span>
+            @foreach(['52wh' => '52W highs', 'vg' => 'Volume gainers', 'bhavcopy' => 'Bhavcopy'] as $type => $label)
+                <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <input type="checkbox" name="types[]" value="{{ $type }}" checked class="rounded border-slate-300"> {{ $label }}
+                </label>
+            @endforeach
+            <button type="submit" data-archives-selected disabled class="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300">
+                Download selected (<span data-archives-selected-count>0</span>)
+            </button>
+            @foreach(array_filter(['status' => $filters['status'], 'from' => $filters['from'], 'to' => $filters['to']]) as $name => $value)
+                <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+            @endforeach
+            <button type="submit" data-archives-all
+                    class="rounded-lg bg-cyan-600 px-3 py-2 text-xs font-bold text-white shadow hover:bg-cyan-500">
+                Download all {{ number_format($archives->total()) }} matching day{{ $archives->total() === 1 ? '' : 's' }}
+            </button>
+        </form>
+    </div>
+
     <!-- Archives Table -->
     <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
         <x-ui.data-table label="Archived market data" export-name="archives-archived-market-data">
                 <thead>
                     <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                        <th class="py-3.5 px-4 w-10">
+                            <input type="checkbox" data-archives-check-all aria-label="Select every date on this page" class="rounded border-slate-300">
+                        </th>
                         <th class="py-3.5 px-4">Trade Date</th>
                         <th class="py-3.5 px-4">Source</th>
                         <th class="py-3.5 px-4 text-center">52W Highs</th>
@@ -85,6 +139,9 @@
                 <tbody class="divide-y divide-slate-200 dark:divide-slate-800/60">
                     @forelse($archives as $a)
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                            <td class="py-3 px-4">
+                                <input type="checkbox" form="archives-bulk-form" name="dates[]" value="{{ date('Y-m-d', strtotime($a->trade_date)) }}" data-archives-row aria-label="Select {{ date('d M Y', strtotime($a->trade_date)) }}" class="rounded border-slate-300">
+                            </td>
                             <td class="py-3 px-4 font-mono font-extrabold text-slate-900 dark:text-white text-base">
                                 {{ date('D, d M Y', strtotime($a->trade_date)) }}
                             </td>
@@ -165,7 +222,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-12 text-center text-slate-500 dark:text-slate-400">
+                            <td colspan="9" class="py-12 text-center text-slate-500 dark:text-slate-400">
                                 No archives recorded yet. Click "Download NSE" in the top bar to archive today's session!
                             </td>
                         </tr>
@@ -173,14 +230,47 @@
                 </tbody>
             </x-ui.data-table>
 
-        @if($archives->hasPages())
-            <div class="px-4 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800">
-                {{ $archives->links() }}
-            </div>
-        @endif
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800">
+            <p class="text-xs text-slate-600 dark:text-slate-400">
+                @if($archives->total() > 0)
+                    Showing {{ $archives->firstItem() }}–{{ $archives->lastItem() }} of {{ number_format($archives->total()) }} archived days · page {{ $archives->currentPage() }} of {{ $archives->lastPage() }}
+                @else
+                    No archived days match these filters.
+                @endif
+            </p>
+            @if($archives->hasPages())
+                <div>{{ $archives->onEachSide(1)->links() }}</div>
+            @endif
+        </div>
     </div>
 
 </div>
+
+<script>
+    (() => {
+        const rows = () => Array.from(document.querySelectorAll('[data-archives-row]'));
+        const all = document.querySelector('[data-archives-check-all]');
+        const selectedButton = document.querySelector('[data-archives-selected]');
+        const count = document.querySelector('[data-archives-selected-count]');
+        const refresh = () => {
+            const checked = rows().filter((box) => box.checked).length;
+            count.textContent = checked;
+            selectedButton.disabled = checked === 0;
+            all.checked = checked > 0 && checked === rows().length;
+            all.indeterminate = checked > 0 && checked < rows().length;
+        };
+        all?.addEventListener('change', () => {
+            rows().forEach((box) => { box.checked = all.checked; });
+            refresh();
+        });
+        rows().forEach((box) => box.addEventListener('change', refresh));
+        // "Download all" sends the filters, not the ticked dates.
+        document.querySelector('[data-archives-all]')?.addEventListener('click', () => {
+            rows().forEach((box) => { box.disabled = true; });
+            window.setTimeout(() => rows().forEach((box) => { box.disabled = false; }), 0);
+        });
+    })();
+</script>
 
 <!-- Modal: Raw JSON / CSV Inspector -->
 <div id="modal-inspector" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 hidden">

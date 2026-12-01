@@ -52,14 +52,14 @@ return [
             'default' => 'starter',
         ],
         're_emergence_extended' => [
-            'label' => 'Re-Emergence: 10 / 15 sessions + CSV',
-            'description' => 'Longer re-emergence gaps and CSV export.',
+            'label' => 'Re-Emergence: 10 / 15 sessions',
+            'description' => 'Longer re-emergence gaps. Raw data downloads are not part of any plan.',
             'group' => 'Market tools',
             'default' => 'pro',
         ],
         'trading_engine' => [
-            'label' => 'Trading Engine',
-            'description' => 'Trade candidates, avoid list and pattern scanners.',
+            'label' => 'Breakout Scanner',
+            'description' => 'Breakout screener with trend, volume and liquidity data, risk flags and chart patterns.',
             'group' => 'Research',
             'default' => 'pro',
         ],
@@ -76,10 +76,28 @@ return [
             'default' => 'starter',
         ],
         'mutual_funds' => [
-            'label' => 'Mutual Fund Trends',
-            'description' => 'Monthly mutual-fund holding changes.',
-            'group' => 'Portfolio',
-            'default' => 'auth',
+            'label' => 'MF Trends (last 3 months)',
+            'description' => 'Monthly mutual-fund holding changes over the last three months, with category, sector and market filters.',
+            'group' => 'Funds',
+            'default' => 'starter',
+        ],
+        'mutual_funds_full' => [
+            'label' => 'MF Trends: 12 months and all filters',
+            'description' => 'Up to 12 months of holding changes, plus fund-house, scheme, holding-change, market-cap and buying/selling filters.',
+            'group' => 'Funds',
+            'default' => 'pro',
+        ],
+        'fund_flow_signals' => [
+            'label' => 'Fund Flow Tracker',
+            'description' => 'Unusual buying and selling by funds, new entries and complete exits, sector shifts, and which schemes moved.',
+            'group' => 'Funds',
+            'default' => 'pro',
+        ],
+        'fund_flow_signals_advanced' => [
+            'label' => 'Fund Flow Tracker: advanced views',
+            'description' => 'Fund-house baskets, accumulation streaks, ownership breadth, sector drill-downs, passive funds and new listings.',
+            'group' => 'Funds',
+            'default' => 'elite',
         ],
         'portfolio' => [
             'label' => 'Portfolio Manager',
@@ -100,10 +118,10 @@ return [
             'default' => 'auth',
         ],
         'research_reports' => [
-            'label' => 'Research reports',
-            'description' => 'Institutional-style 20-section research report per stock (financials, forensic checks, valuation, technicals, scenarios), with a Word download.',
+            'label' => 'Company analysis reports',
+            'description' => '20-section company analysis per stock (financials, forensic checks, annual reports and calls, technicals), with a Word download. How many a month depends on the plan (config/plans.php).',
             'group' => 'Research',
-            'default' => 'pro',
+            'default' => 'starter',
         ],
         'broker_sync' => [
             'label' => 'Broker portfolio sync',
@@ -121,12 +139,6 @@ return [
             'label' => 'Trade Journal: unlimited logs',
             'description' => 'Removes the 50-entry cap.',
             'group' => 'Portfolio',
-            'default' => 'pro',
-        ],
-        'archives' => [
-            'label' => 'Data Archives',
-            'description' => 'Browse and download archived daily data files.',
-            'group' => 'Data',
             'default' => 'pro',
         ],
         'live_data_triggers' => [

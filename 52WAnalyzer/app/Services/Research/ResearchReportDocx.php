@@ -2,6 +2,7 @@
 
 namespace App\Services\Research;
 
+use App\Services\Compliance;
 use RuntimeException;
 use ZipArchive;
 
@@ -62,7 +63,14 @@ class ResearchReportDocx
         foreach ($report['sources'] as $source) {
             $body .= $this->paragraph('▸ '.$source['name'].($source['url'] ? ' – '.$source['url'] : ''), size: 18);
         }
-        $body .= $this->paragraph('This report presents published data, calculations and model illustrations for information only. It is not investment advice or a research recommendation to clients. Figures marked "'.ResearchReportBuilder::AWAITING.'" were not available in machine-readable sources and must be checked in the linked primary documents.', italic: true, colour: self::GREY, size: 16);
+        if (($report['registered'] ?? false) && ($report['shows_admin'] ?? false)) {
+            foreach (app(Compliance::class)->disclosureLines([(string) $report['stock']['symbol']]) as $line) {
+                $body .= $this->paragraph($line, colour: self::GREY, size: 16);
+            }
+            $body .= $this->paragraph('Figures marked "'.ResearchReportBuilder::AWAITING.'" were not available in machine-readable sources and must be checked in the linked primary documents.', italic: true, colour: self::GREY, size: 16);
+        } else {
+            $body .= $this->paragraph('This report presents published data, calculations and model illustrations for information only. It is not investment advice or a research recommendation. InvestingIQ is not registered with SEBI as a Research Analyst or Investment Adviser. Figures marked "'.ResearchReportBuilder::AWAITING.'" were not available in machine-readable sources and must be checked in the linked primary documents.', italic: true, colour: self::GREY, size: 16);
+        }
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'.$body
             .'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>';

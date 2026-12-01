@@ -24,16 +24,18 @@ class WatchlistController extends Controller
         $validated = $request->validate([
             'market_category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
         ]);
-        $marketCategory = $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
+        // A watchlist is the user's own list: show every stock on it unless they choose a board.
+        $marketCategory = $validated['market_category'] ?? 'ALL';
         $watchlists = $request->user()
             ->watchlists()
-            ->with(['stocks:id,symbol,company_name,series,asset_class', 'stocks.marketIndices:id,name'])
+            ->with(['stocks:id,symbol,company_name,series,asset_class,sector', 'stocks.marketIndices:id,name'])
             ->withCount('stocks')
             ->latest()
             ->get();
 
         if ($marketCategory !== 'ALL') {
             $watchlists->each(function (Watchlist $watchlist) use ($marketCategory): void {
+                $watchlist->hidden_by_filter = $watchlist->stocks->reject(static fn (Stock $stock): bool => $stock->marketCategoryKey() === $marketCategory)->count();
                 $watchlist->setRelation(
                     'stocks',
                     $watchlist->stocks

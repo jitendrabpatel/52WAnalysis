@@ -113,7 +113,7 @@ class FundFlowSignalsTest extends TestCase
         }
         app(FundFlowBuilder::class)->rebuild();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
             ->get(route('mutual-funds.signals', ['view' => 'basket', 'amcs' => ['Helios Mutual Fund', 'HDFC Mutual Fund'], 'category' => 'Small Cap', 'periods' => 1]))
             ->assertOk()
             ->assertSeeInOrder(['Basket Co Ltd', '2 of 2', 'New', 'Buying', '+50.0%'])
@@ -136,7 +136,7 @@ class FundFlowSignalsTest extends TestCase
             $this->hold("Scheme {$scheme}", "House {$scheme}", 'FC:77', self::OCT, 800, name: 'Fresh Listing Ltd');
         }
         app(FundFlowBuilder::class)->rebuild();
-        $user = User::factory()->create();
+        $user = User::factory()->subscribed('ELITE')->create();
 
         $this->actingAs($user)->get(route('mutual-funds.signals', ['view' => 'unusual']))
             ->assertOk()
@@ -167,7 +167,7 @@ class FundFlowSignalsTest extends TestCase
             $this->hold("{$house} Flexi Fund", "{$house} MF", 'FC:5', self::OCT, 50, name: 'Steady Climber Ltd');
         }
         app(FundFlowBuilder::class)->rebuild();
-        $user = User::factory()->create();
+        $user = User::factory()->subscribed('ELITE')->create();
 
         $this->actingAs($user)->get(route('mutual-funds.signals', ['view' => 'entries']))
             ->assertOk()
@@ -191,7 +191,7 @@ class FundFlowSignalsTest extends TestCase
         $this->hold('Gamma Small Cap Fund', 'Gamma MF', 'FC:1', self::SEP, 900, name: 'Clicked Co Ltd');
         $this->hold('Gamma Small Cap Fund', 'Gamma MF', 'FC:2', self::OCT, 500);
         app(FundFlowBuilder::class)->rebuild();
-        $user = User::factory()->create();
+        $user = User::factory()->subscribed('ELITE')->create();
 
         $this->actingAs($user)->get(route('mutual-funds.signals', ['view' => 'entries']))
             ->assertOk()
@@ -240,7 +240,7 @@ class FundFlowSignalsTest extends TestCase
         $this->hold('Gamma Small Cap Fund', 'Gamma MF', 'FC:3', self::SEP, 100, name: 'Mystery Ltd');
         $this->hold('Gamma Small Cap Fund', 'Gamma MF', 'FC:3', self::OCT, 300, name: 'Mystery Ltd');
         app(FundFlowBuilder::class)->rebuild();
-        $user = User::factory()->create();
+        $user = User::factory()->subscribed('ELITE')->create();
 
         // Net buying over Sep–Oct at ₹1 lakh a share: Healthcare −₹5 cr then +₹12 cr; IT +₹1.6 cr then +₹3.4 cr.
         $this->actingAs($user)->get(route('mutual-funds.signals', ['view' => 'sectors', 'periods' => 2]))
@@ -271,11 +271,11 @@ class FundFlowSignalsTest extends TestCase
 
         $this->get(route('mutual-funds.signals'))->assertRedirect(route('login'));
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
             ->get(route('mutual-funds.signals', ['view' => 'basket', 'amcs' => ['Only MF', 'Only MF', 'Only MF', 'Only MF', 'Only MF', 'Only MF']]))
             ->assertSessionHasErrors('amcs');
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
             ->get(route('mutual-funds.signals', ['view' => 'basket']))
             ->assertOk()
             ->assertSee('Choose fund houses above');

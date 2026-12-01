@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Concerns\RespondsWithJson;
 use App\Models\Stock;
+use App\Services\FeatureAccess;
 use App\Services\Insights\MutualFundStockMatcher;
 use App\Services\MutualFundTrendService;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +22,9 @@ class MutualFundController extends Controller
         $categories = $trendService->availableCategories();
         $amcs = $trendService->availableAmcs();
         $months = $trendService->availableMonths();
-        $maxPeriods = min(12, max(1, $months->count() - 1));
+        // Starter shows the last three months; 12 months and the advanced filters come with mutual_funds_full.
+        $fullAccess = app(FeatureAccess::class)->allows('mutual_funds_full', $request->user());
+        $maxPeriods = min($fullAccess ? 12 : 3, max(1, $months->count() - 1));
         $sectors = Stock::query()
             ->whereNotNull('sector')
             ->where('sector', '!=', '')
@@ -46,6 +49,9 @@ class MutualFundController extends Controller
             'scheme_code' => ['nullable', 'integer', 'min:1'],
         ]);
 
+        if (! $fullAccess) {
+            $validated = array_diff_key($validated, array_flip(['amc', 'scheme_code', 'market_cap_min', 'market_cap_max', 'holding_change_min', 'holding_change_max', 'smart_filter']));
+        }
         $category = $validated['category'] ?? 'ALL';
         $totalPeriods = (int) ($validated['total_periods'] ?? min(3, $maxPeriods));
         $targetCount = (int) ($validated['target_count'] ?? min(2, $totalPeriods));
@@ -128,6 +134,7 @@ class MutualFundController extends Controller
             'marketCategory' => $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY,
             'marketCategories' => Stock::MARKET_CATEGORIES,
             'maxPeriods' => $maxPeriods,
+            'fullAccess' => $fullAccess,
             'schemeCode' => $schemeCode,
         ]);
     }

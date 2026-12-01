@@ -98,7 +98,7 @@
 
     <!-- Trades Table -->
     <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
-        <x-ui.data-table label="Trade journal" export-name="trade-journal-trade-journal">
+        <x-ui.data-table :own-data="true" label="Trade journal" export-name="trade-journal-trade-journal">
                 <thead>
                     <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                         <th class="py-3.5 px-4">Symbol</th>

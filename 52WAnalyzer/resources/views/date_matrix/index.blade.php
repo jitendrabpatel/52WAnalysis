@@ -62,6 +62,7 @@
                 </select>
             </form>
 
+            @if(auth()->user()?->isAdmin())
             <!-- Export CSV -->
             <a href="{{ route('date-matrix.export', ['tab' => $tab, 'days' => $days, 'sort' => $sort, 'category' => $category]) }}"
                class="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-600/20 transition shadow-sm"
@@ -71,6 +72,7 @@
                 </svg>
                 Export CSV
             </a>
+            @endif
         </div>
     </div>
 
@@ -658,6 +660,7 @@
             </div>
 
             <div class="flex items-center space-x-2 w-full sm:w-auto justify-end">
+                @if(auth()->user()?->isAdmin())
                 <button type="button" onclick="exportCategoryListCsv()" 
                         class="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-600/20 transition shadow-sm">
                     <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -665,6 +668,7 @@
                     </svg>
                     Export Category List (.csv)
                 </button>
+                @endif
             </div>
         </div>
 

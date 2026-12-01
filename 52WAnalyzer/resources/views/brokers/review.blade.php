@@ -43,7 +43,7 @@
         </div>
     @else
         <section class="glass-panel rounded-2xl p-5" aria-label="Holdings to import">
-            <x-ui.data-table label="Holdings found at {{ $brand }}">
+            <x-ui.data-table :own-data="true" label="Holdings found at {{ $brand }}">
                 <thead>
                     <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400">
                         <th class="px-4 py-3">Stock</th>

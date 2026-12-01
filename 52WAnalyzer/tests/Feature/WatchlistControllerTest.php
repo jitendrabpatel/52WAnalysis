@@ -5,11 +5,45 @@ namespace Tests\Feature;
 use App\Models\Stock;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class WatchlistControllerTest extends TestCase
 {
     use LazilyRefreshDatabase;
+
+    public function test_every_stock_on_the_list_shows_by_default_with_its_sector_and_fund_activity(): void
+    {
+        $user = User::factory()->create();
+        $watchlist = $user->watchlists()->create(['name' => 'longterm']);
+        $sme = Stock::create(['symbol' => 'FROG', 'company_name' => 'Frog Innovations', 'series' => 'SM', 'asset_class' => 'EQUITY', 'sector' => 'Telecommunication']);
+        $main = Stock::create(['symbol' => 'DMART', 'company_name' => 'Avenue Supermarts', 'series' => 'EQ', 'asset_class' => 'EQUITY', 'sector' => 'Consumer Services']);
+        $watchlist->stocks()->attach([$sme->id, $main->id]);
+        // Active funds raised their DMART holding from 1,000 to 1,100 shares; an index fund's sale is ignored.
+        foreach ([['Alpha Fund', 600, 700, false], ['Beta Fund', 400, 400, false], ['Index Fund', 500, 100, true]] as [$scheme, $before, $after, $passive]) {
+            DB::table('mutual_fund_flows')->insert([
+                'holding_month' => '2026-10-01', 'previous_month' => '2026-09-01', 'scheme_name' => $scheme, 'amc' => 'AMC', 'category' => 'Flexi Cap', 'is_passive' => $passive,
+                'stock_key' => 'dmart', 'stock_id' => $main->id, 'stock_name' => 'Avenue Supermarts', 'previous_shares' => $before, 'shares' => $after,
+                'split_factor' => 1, 'share_change' => $after - $before, 'action' => $after > $before ? 'add' : ($after < $before ? 'trim' : 'hold'),
+                'flow_value_cr' => ($after - $before) / 10,
+            ]);
+        }
+
+        $this->actingAs($user)->get(route('watchlists.index'))
+            ->assertOk()
+            ->assertSee('FROG')
+            ->assertSee('DMART')
+            ->assertSeeText('Telecommunication')
+            ->assertSeeText('Funds added 10.0%')
+            ->assertSeeText('1 buying · 0 selling · 2 holding')
+            ->assertSeeText('No active fund holds it');
+
+        // Choosing a board says how many stocks it hides.
+        $this->actingAs($user)->get(route('watchlists.index', ['market_category' => 'MAIN_BOARD']))
+            ->assertOk()
+            ->assertDontSee('Frog Innovations')
+            ->assertSeeText('1 stock is hidden by the Main Board filter.');
+    }
 
     public function test_guest_is_redirected_to_sign_in(): void
     {

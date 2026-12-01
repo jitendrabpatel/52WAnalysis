@@ -138,7 +138,7 @@
             Not ready to subscribe? Test everything with our 7-Day Free Trial.
         </h3>
         <p class="text-xs text-slate-600 dark:text-slate-300 max-w-xl mx-auto">
-            Explore 52W High and Volume Gainer signals, mutual-fund holdings, portfolios, watchlists, and Pro analytics for 7 full trading sessions. No credit card required.
+            Explore the 52-week high and Volume Gainer lists, mutual-fund holdings, portfolios, watchlists and {{ config('plans.company_reports.trial') }} company analysis reports for 7 full trading sessions. No credit card required.
         </p>
         <a href="{{ route('register') }}"
            class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-500/25 transition">
@@ -171,7 +171,7 @@
             <div class="glass-panel p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5">
                 <h4 class="font-bold text-slate-900 dark:text-white">What is the difference between Pro and Elite?</h4>
                 <p class="text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Every plan keeps your portfolio stocks up to date each day you sign in: 20 stocks free, 40 on Starter, 60 on Pro and 80 on Elite. Pro includes historical 52W High and Volume Gainer JSON downloads, fund and portfolio tools, and pattern/candidate research. Elite adds cumulative intraday 52W High and Volume Gainer updates, the 6-Model Strategy Simulator, and batch journal ingestion.
+                    Every plan keeps your portfolio stocks up to date each day you sign in: 20 stocks free, 40 on {{ config('plans.plans.STARTER.name') }}, 60 on {{ config('plans.plans.PRO.name') }} and 80 on {{ config('plans.plans.ELITE.name') }}. All plans show data, analytics and education, not investment advice or tips; raw data downloads are not part of any plan.
                 </p>
             </div>
 

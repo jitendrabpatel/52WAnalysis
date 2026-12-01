@@ -225,7 +225,7 @@
         @if($recentRuns->isEmpty())
             <p class="text-sm text-slate-500 dark:text-slate-400">No runs yet. Pick a preset above and see what your idea would have done.</p>
         @else
-            <x-ui.data-table label="Recent simulation runs">
+            <x-ui.data-table :own-data="true" label="Recent simulation runs">
                 <thead>
                     <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400">
                         <th class="px-4 py-3">Run</th>

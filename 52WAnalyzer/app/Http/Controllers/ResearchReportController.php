@@ -6,6 +6,7 @@ use App\Http\Concerns\RespondsWithJson;
 use App\Jobs\ReadResearchDocuments;
 use App\Models\Stock;
 use App\Services\Research\DocumentAnalyst;
+use App\Services\Research\ReportAllowance;
 use App\Services\Research\ResearchAnalyst;
 use App\Services\Research\ResearchDocuments;
 use App\Services\Research\ResearchReportDocx;
@@ -28,9 +29,22 @@ class ResearchReportController extends Controller
 {
     use RespondsWithJson;
 
-    public function show(Request $request, Stock $stock, ResearchReports $reports, ResearchDocuments $documents, DocumentAnalyst $analyst): View
+    public function show(Request $request, Stock $stock, ResearchReports $reports, ResearchDocuments $documents, DocumentAnalyst $analyst, ReportAllowance $allowance): View
     {
+        // Each plan opens a set number of company reports a month (config/plans.php).
+        if (! $allowance->hasOpened($request->user(), $stock)) {
+            return view('research.locked', [
+                'stock' => $stock,
+                'limit' => $allowance->monthlyLimit($request->user()),
+                'remaining' => $allowance->remaining($request->user()),
+                'opened' => $allowance->openedSymbols($request->user()),
+            ]);
+        }
+
         $latest = $reports->latest($stock);
+        if ($latest !== null) {
+            $reports->recordPublication($stock, $latest, $request->user());
+        }
 
         return view('research.show', [
             'stock' => $stock,
@@ -39,11 +53,29 @@ class ResearchReportController extends Controller
             'stale' => $latest === null || Carbon::parse($latest['created_at'])->lt(now()->subDays(ResearchReports::FRESH_FOR_DAYS)),
             'reading' => $this->progress($stock, $documents),
             'documentsReadable' => $analyst->isAvailable(),
+            'reportsLimit' => $allowance->monthlyLimit($request->user()),
+            'reportsRemaining' => $allowance->remaining($request->user()),
         ]);
     }
 
-    public function generate(Request $request, Stock $stock, ResearchReports $reports, ResearchDocuments $documents, ResearchAnalyst $analyst): RedirectResponse
+    /**
+     * Use one of this month's company reports on the stock.
+     */
+    public function open(Request $request, Stock $stock, ReportAllowance $allowance): RedirectResponse
     {
+        if (! $allowance->open($request->user(), $stock)) {
+            return redirect()->route('research.show', $stock->symbol)->with('error', 'You have used all your company reports for this month. They reset on the 1st, or upgrade for more.');
+        }
+
+        return redirect()->route('research.show', $stock->symbol);
+    }
+
+    public function generate(Request $request, Stock $stock, ResearchReports $reports, ResearchDocuments $documents, ResearchAnalyst $analyst, ReportAllowance $allowance): RedirectResponse
+    {
+        if (! $allowance->hasOpened($request->user(), $stock)) {
+            return redirect()->route('research.show', $stock->symbol);
+        }
+
         @set_time_limit(180);
         $reports->generate($stock, $request->user(), $request->boolean('refresh'));
 
@@ -76,13 +108,18 @@ class ResearchReportController extends Controller
         return ['reading' => $progress['reading'] || $analysing, 'analysing' => $analysing] + $progress;
     }
 
-    public function download(Request $request, Stock $stock, ResearchReports $reports, ResearchReportDocx $docx): BinaryFileResponse|RedirectResponse
+    public function download(Request $request, Stock $stock, ResearchReports $reports, ResearchReportDocx $docx, ReportAllowance $allowance): BinaryFileResponse|RedirectResponse
     {
+        if (! $allowance->hasOpened($request->user(), $stock)) {
+            return redirect()->route('research.show', $stock->symbol);
+        }
+
         $latest = $reports->latest($stock);
         if ($latest === null) {
             return redirect()->route('research.show', $stock->symbol)->with('status', 'Generate the report first.');
         }
 
+        $reports->recordPublication($stock, $latest, $request->user());
         $report = $reports->visibleTo($latest['payload'], $request->user());
         $path = $docx->write($report, tempnam(sys_get_temp_dir(), 'report').'.docx');
         $name = Str::slug($stock->symbol).'-research-report-'.Carbon::parse($latest['created_at'])->format('Y-m-d').'.docx';

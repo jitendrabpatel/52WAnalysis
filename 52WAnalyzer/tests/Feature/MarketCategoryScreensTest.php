@@ -25,8 +25,6 @@ class MarketCategoryScreensTest extends TestCase
             ['date-matrix.index', 'category'],
             ['re-emergence.index', 'marketCategory'],
             ['mutual-funds.index', 'marketCategory'],
-            ['portfolio.index', 'marketCategory'],
-            ['watchlists.index', 'marketCategory'],
             ['journal.index', 'marketCategory'],
             ['strategy-simulation.index', 'marketCategory'],
             ['risk-calculator.index', 'marketCategory'],
@@ -43,6 +41,10 @@ class MarketCategoryScreensTest extends TestCase
 
         $this->get(route('mutual-funds.index'))
             ->assertViewHas('category', 'ALL');
+
+        // The user's own lists show every board by default, so SME stocks are never silently hidden.
+        $this->get(route('portfolio.index'))->assertViewHas('marketCategory', 'ALL');
+        $this->get(route('watchlists.index'))->assertViewHas('marketCategory', 'ALL');
     }
 
     public function test_dashboard_volume_gainers_and_date_matrix_only_show_main_board_by_default(): void

@@ -306,6 +306,27 @@
 
     @include('layouts._terms-consent')
 
+    {{-- Progress shown while a slow page is being prepared on the server (see resources/js/app.js). --}}
+    <div data-page-progress-bar aria-hidden="true" class="pointer-events-none fixed inset-x-0 top-0 z-[70] hidden h-1 bg-indigo-100/60 dark:bg-slate-800/60">
+        <div data-page-progress-fill class="h-full w-0 bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-400 transition-[width] duration-500 ease-out"></div>
+    </div>
+    <div data-page-progress-card role="status" aria-live="polite" class="fixed inset-x-4 bottom-6 z-[70] mx-auto hidden max-w-md rounded-2xl border border-indigo-200 bg-white/95 p-4 shadow-2xl backdrop-blur dark:border-indigo-500/30 dark:bg-slate-900/95 sm:bottom-auto sm:top-24">
+        <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="mt-0.5 inline-block h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600 motion-reduce:animate-none dark:border-slate-700 dark:border-t-indigo-400"></span>
+            <div class="min-w-0 flex-1">
+                <p data-page-progress-title class="text-sm font-bold text-slate-900 dark:text-white">Preparing the page…</p>
+                <p data-page-progress-step class="mt-0.5 text-xs text-slate-600 dark:text-slate-300"></p>
+                <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div data-page-progress-card-fill class="h-full w-0 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-[width] duration-500 ease-out"></div>
+                </div>
+                <p class="mt-2 flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <span data-page-progress-elapsed>0 s</span>
+                    <span data-page-progress-eta></span>
+                </p>
+            </div>
+        </div>
+    </div>
+
     <!-- Global JavaScript for Live Download Triggers & Theme Toggling -->
     <script>
         function showToast(message, type = 'success') {
@@ -587,11 +608,11 @@
     <x-ui.modal
         id="global-search-dialog"
         title="Search InvestingIQ"
-        description="Search stocks, sectors, and mutual-fund schemes. ISINs are not indexed in the current data catalog."
+        description="Search stocks, sectors, mutual-fund schemes and pages. Press Enter to see everything we have on it."
         size="max-w-2xl"
     >
         <form
-            action="{{ route('dashboard') }}"
+            action="{{ route('search') }}"
             method="GET"
             role="search"
             data-global-search-form
@@ -601,7 +622,7 @@
                 <input
                     id="global-search-input"
                     type="search"
-                    name="search"
+                    name="q"
                     autocomplete="off"
                     role="combobox"
                     aria-autocomplete="list"
@@ -609,7 +630,7 @@
                     aria-controls="global-search-results"
                     data-global-search-input
                     data-search-endpoint="{{ route('api.instrument-suggestions') }}"
-                    placeholder="Type a symbol, company, sector, or scheme..."
+                    placeholder="Type a symbol, company, ISIN, sector, scheme or page..."
                     class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 pr-20 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 >
                 <kbd class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">Esc</kbd>

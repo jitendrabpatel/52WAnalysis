@@ -9,7 +9,10 @@
         'Mixed' => 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
     ];
     $largestMonthlyFlow = max(1, ...array_map(fn (array $row): float => max(array_map('abs', $row['series']) ?: [0]), $result['rows']));
-    $sectorTrigger = fn (string $sector): string => 'data-sector-stocks data-sector="'.e($sector).'" aria-haspopup="dialog" aria-controls="sector-stocks" title="See the stocks behind this"';
+    // Drilling into a sector's stocks is an advanced-tier view; others see the sector figures only.
+    $sectorTrigger = fn (string $sector): string => $advanced
+        ? 'data-sector-stocks data-sector="'.e($sector).'" aria-haspopup="dialog" aria-controls="sector-stocks" title="See the stocks behind this"'
+        : 'disabled title="The stocks behind each sector come with the '.e(config('plans.plans.ELITE.name')).' plan"';
 @endphp
 
 <x-ui.kpi-card

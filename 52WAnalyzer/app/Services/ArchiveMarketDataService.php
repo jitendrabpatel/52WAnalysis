@@ -87,7 +87,52 @@ class ArchiveMarketDataService
      */
     public function latestCandidates(): Collection
     {
-        $archiveDate = $this->latestArchiveDate();
+        return $this->candidatesFor($this->latestArchiveDate());
+    }
+
+    /**
+     * Sessions that have 52-week-high or volume-gainer signals, newest first.
+     *
+     * @return list<string>
+     */
+    public function signalDates(int $limit = 20): array
+    {
+        return collect()
+            ->merge(DB::table('daily_52w_highs')->distinct()->orderByDesc('trade_date')->limit($limit)->pluck('trade_date'))
+            ->merge(DB::table('daily_volume_gainers')->distinct()->orderByDesc('trade_date')->limit($limit)->pluck('trade_date'))
+            ->map(static fn ($date): string => substr((string) $date, 0, 10))
+            ->unique()
+            ->sortDesc()
+            ->take($limit)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Signal sessions on or before a date, newest first (used for education examples on older data).
+     *
+     * @return list<string>
+     */
+    public function signalDatesOnOrBefore(string $date, int $limit = 20): array
+    {
+        return collect()
+            ->merge(DB::table('daily_52w_highs')->whereDate('trade_date', '<=', $date)->distinct()->orderByDesc('trade_date')->limit($limit)->pluck('trade_date'))
+            ->merge(DB::table('daily_volume_gainers')->whereDate('trade_date', '<=', $date)->distinct()->orderByDesc('trade_date')->limit($limit)->pluck('trade_date'))
+            ->map(static fn ($day): string => substr((string) $day, 0, 10))
+            ->unique()
+            ->sortDesc()
+            ->take($limit)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The same candidates as latestCandidates(), for any signal session.
+     *
+     * @return Collection<int, object>
+     */
+    public function candidatesFor(?string $archiveDate): Collection
+    {
         if ($archiveDate === null) {
             return collect();
         }

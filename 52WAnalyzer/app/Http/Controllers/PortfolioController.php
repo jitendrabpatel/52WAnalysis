@@ -27,7 +27,8 @@ class PortfolioController extends Controller
         $validated = $request->validate([
             'market_category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
         ]);
-        $marketCategory = $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
+        // The user's own holdings: show all of them (SME included) unless they choose a board.
+        $marketCategory = $validated['market_category'] ?? 'ALL';
         $portfolios = $user->portfolios()
             ->withCount('transactions')
             ->orderBy('name')

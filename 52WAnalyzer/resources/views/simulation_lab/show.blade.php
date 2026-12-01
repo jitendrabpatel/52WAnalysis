@@ -81,7 +81,7 @@
                 {{ count($sweep) }} combinations ranked by reward score (return × profit factor × win-rate edge). The best one is shown above.
                 A winner here is a hypothesis, not a promise: tuning many settings on one period can overfit.
             </p>
-            <x-ui.data-table label="Optimizer combinations" export-name="simulation-optimizer-{{ $run->id }}">
+            <x-ui.data-table :own-data="true" label="Optimizer combinations" export-name="simulation-optimizer-{{ $run->id }}">
                 <thead>
                     <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400">
                         <th class="px-4 py-3">Hold</th>
@@ -124,7 +124,7 @@
             {{ number_format($result['signal_count']) }} signals traded.
             @if($result['trades_truncated']) Showing the first {{ number_format(count($result['trades'])) }}; statistics above cover all of them. @endif
         </p>
-        <x-ui.data-table label="Simulated trades" export-name="simulation-run-{{ $run->id }}-trades">
+        <x-ui.data-table :own-data="true" label="Simulated trades" export-name="simulation-run-{{ $run->id }}-trades">
             <thead>
                 <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400">
                     <th class="px-4 py-3">Symbol</th>

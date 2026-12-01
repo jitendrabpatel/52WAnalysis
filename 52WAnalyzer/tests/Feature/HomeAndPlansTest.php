@@ -15,18 +15,18 @@ class HomeAndPlansTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('Start my free trial')
-            ->assertSee('Starter Trader')
-            ->assertSee('Pro Swing Trader')
-            ->assertSee('Elite Algo Trader')
-            ->assertSee('₹999')
-            ->assertSee('₹2,499')
-            ->assertSee('₹4,999')
+            ->assertSee('Starter')
+            ->assertSee('Investor')
+            ->assertSee('Elite')
+            ->assertSee('₹500')
+            ->assertSee('₹1,000')
+            ->assertSee('₹2,000')
             ->assertSee('for information only');
     }
 
     public function test_the_home_page_can_show_yearly_prices(): void
     {
-        $this->get('/?billing=ANNUAL')->assertOk()->assertSee('₹7,999')->assertSee('₹39,999')->assertSee('/ year');
+        $this->get('/?billing=ANNUAL')->assertOk()->assertSee('₹4,999')->assertSee('₹19,999')->assertSee('/ year');
     }
 
     public function test_signed_in_users_go_straight_to_their_dashboard(): void

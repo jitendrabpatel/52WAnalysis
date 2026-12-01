@@ -16,6 +16,12 @@
         </p>
     </header>
 
+    @if(app(\App\Services\Compliance::class)->isRegistered())
+        <p class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
+            Complaints about research recommendations are answered within the time SEBI sets. If you are not satisfied with our reply, you can complain on SEBI SCORES (<a href="{{ config('compliance.scores_url') }}" target="_blank" rel="noopener" class="underline">{{ config('compliance.scores_url') }}</a>) or through online dispute resolution (<a href="{{ config('compliance.odr_url') }}" target="_blank" rel="noopener" class="underline">{{ config('compliance.odr_url') }}</a>).
+        </p>
+    @endif
+
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_18rem]">
         <form method="POST" action="{{ route('contact.store') }}" class="glass-card space-y-4 rounded-2xl p-5" novalidate>
             @csrf

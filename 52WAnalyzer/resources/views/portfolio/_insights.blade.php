@@ -107,7 +107,7 @@
     @endif
 
     <div class="mt-5">
-        <x-ui.data-table label="360 readings for your holdings" export-name="portfolio-360-readings">
+        <x-ui.data-table :own-data="true" label="360 readings for your holdings" export-name="portfolio-360-readings">
             <thead>
                 <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400">
                     <th class="px-4 py-3">Stock</th>

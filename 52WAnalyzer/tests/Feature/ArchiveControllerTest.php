@@ -109,55 +109,79 @@ class ArchiveControllerTest extends TestCase
             ->assertContent($rawCsv);
     }
 
-    public function test_pro_archive_page_offers_file_downloads_but_not_intraday_refresh(): void
+    public function test_archives_are_for_the_admin_only_whatever_the_plan(): void
     {
-        $pro = User::factory()->create([
-            'role' => 'pro',
-            'subscription_tier' => 'PRO',
-            'subscription_status' => 'ACTIVE',
-            'subscription_ends_at' => now()->addDay(),
-        ]);
-        DataArchive::create([
-            'trade_date' => '2026-11-23',
-            'source' => 'HISTORICAL_IMPORT',
-            'total_52wh' => 0,
-            'total_vg' => 0,
-            'status' => 'COMPLETE',
-        ]);
+        $elite = User::factory()->subscribed('ELITE')->create();
 
-        $response = $this->actingAs($pro)->get(route('archives.index'));
+        foreach ([route('archives.index'), route('archives.download', ['date' => '2026-11-23', 'type' => '52wh']), route('archives.bulk-download')] as $url) {
+            $this->actingAs($elite)->get($url)->assertRedirect(route('dashboard'));
+        }
+        auth()->logout();
+        $this->get(route('archives.index'))->assertRedirect(route('login'));
 
-        $response->assertOk()
-            ->assertSee(route('archives.download', ['date' => '2026-11-23', 'type' => '52wh']))
-            ->assertSee('Cumulative intraday updates require Elite')
-            ->assertDontSee('id="btn-cumulative-archive-update"');
+        // The module is not in the menu or in Feature Access for anyone else.
+        $this->actingAs($elite)->get(route('risk-calculator.index'))->assertDontSee(route('archives.index'), false);
+        $this->assertNull(config('features.catalog.archives'));
     }
 
-    public function test_user_without_pro_access_cannot_download_archive_files(): void
+    public function test_admin_page_paginates_filters_and_shows_the_intraday_refresh(): void
     {
-        $user = User::factory()->create(['role' => 'user']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        foreach (range(1, 30) as $day) {
+            DataArchive::create(['trade_date' => sprintf('2026-10-%02d', $day), 'source' => 'NSE', 'total_52wh' => 0, 'total_vg' => 0, 'status' => $day === 5 ? 'PARTIAL' : 'COMPLETE']);
+        }
 
-        $response = $this->actingAs($user)->get(route('archives.download', [
-            'date' => '2026-11-23',
-            'type' => '52wh',
-        ]));
-
-        $response->assertRedirect(route('pricing.index', ['required_tier' => 'PRO']));
-    }
-
-    public function test_elite_archive_page_displays_the_cumulative_intraday_refresh_control(): void
-    {
-        $elite = User::factory()->create([
-            'role' => 'elite',
-            'subscription_tier' => 'ELITE',
-            'subscription_status' => 'ACTIVE',
-            'subscription_ends_at' => now()->addDay(),
-        ]);
-
-        $response = $this->actingAs($elite)->get(route('archives.index'));
-
-        $response->assertOk()
+        $this->actingAs($admin)->get(route('archives.index'))
+            ->assertOk()
+            ->assertSeeText('Showing 1–25 of 30 archived days · page 1 of 2')
             ->assertSee('Update 52W + Volume (Cumulative)')
-            ->assertSee(route('api.archives.intraday-update'));
+            ->assertSee(route('archives.download', ['date' => '2026-10-30', 'type' => '52wh']))
+            ->assertSeeText('Download all 30 matching days');
+
+        $this->actingAs($admin)->get(route('archives.index', ['per_page' => 50]))
+            ->assertSeeText('Showing 1–30 of 30 archived days · page 1 of 1');
+
+        $this->actingAs($admin)->get(route('archives.index', ['from' => '2026-10-01', 'to' => '2026-10-10', 'status' => 'COMPLETE']))
+            ->assertSeeText('Showing 1–9 of 9 archived days')
+            ->assertSeeText('Download all 9 matching days');
+    }
+
+    public function test_admin_bulk_downloads_selected_or_all_matching_dates_as_one_zip(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $stock = Stock::create(['symbol' => 'ACME', 'company_name' => 'Acme Limited', 'series' => 'EQ']);
+        foreach (['2026-11-20', '2026-11-23', '2026-11-24'] as $date) {
+            DataArchive::create(['trade_date' => $date, 'source' => 'NSE', 'total_52wh' => 1, 'total_vg' => 0, 'status' => 'COMPLETE']);
+            Daily52wHigh::create(['stock_id' => $stock->id, 'trade_date' => $date, 'ltp' => 100, 'high_price' => 101, 'prev_close' => 98, 'p_change' => 2, 'consecutive_days' => 1, 'total_appearances_30d' => 1]);
+        }
+
+        $selected = $this->actingAs($admin)->get(route('archives.bulk-download', ['dates' => ['2026-11-23', '2026-11-24'], 'types' => ['52wh', 'vg']]));
+        $selected->assertOk()->assertDownload('archives_2026-11-23_to_2026-11-24.zip');
+        $files = $this->zipEntries($selected->baseResponse->getFile()->getPathname());
+        $this->assertEqualsCanonicalizing(['manifest.csv', '2026-11-23/52wh_2026-11-23.json', '2026-11-23/vg_2026-11-23.json', '2026-11-24/52wh_2026-11-24.json', '2026-11-24/vg_2026-11-24.json'], array_keys($files));
+        $this->assertSame('ACME', json_decode($files['2026-11-24/52wh_2026-11-24.json'], true)['data'][0]['symbol']);
+
+        $all = $this->actingAs($admin)->get(route('archives.bulk-download', ['from' => '2026-11-21']));
+        $all->assertOk()->assertDownload('archives_2026-11-23_to_2026-11-24.zip');
+
+        $this->actingAs($admin)->get(route('archives.bulk-download', ['from' => '2027-01-01']))
+            ->assertRedirect()->assertSessionHas('error');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function zipEntries(string $path): array
+    {
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $entries = [];
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $name = $zip->getNameIndex($index);
+            $entries[$name] = (string) $zip->getFromName($name);
+        }
+        $zip->close();
+
+        return $entries;
     }
 }

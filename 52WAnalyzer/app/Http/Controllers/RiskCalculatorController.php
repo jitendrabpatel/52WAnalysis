@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Stock;
 use App\Services\ArchiveMarketDataService;
+use App\Services\Compliance;
+use App\Services\TradeCandidateAnalyzer;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -13,9 +15,14 @@ class RiskCalculatorController extends Controller
     /**
      * Display the archive-assisted interactive risk calculator.
      */
-    public function index(Request $request, ArchiveMarketDataService $marketData): View
+    public function index(Request $request, ArchiveMarketDataService $marketData, TradeCandidateAnalyzer $analyzer, Compliance $compliance): View
     {
-        $candidates = $marketData->latestCandidates();
+        // Same technical plans (swing-low / ATR stops) as the Breakout Scanner, best setups first.
+        $latestDate = $marketData->latestArchiveDate();
+        // Ready-made stops and targets are recommendations: only where SEBI rules allow (see Compliance).
+        $candidates = $latestDate === null || ! $compliance->mayShowRecommendations($request->user()) ? collect() : $analyzer->analyse($marketData->candidatesFor($latestDate)->values(), $latestDate)
+            ->sortByDesc(fn (object $candidate): float => $candidate->score * 1000 + $candidate->priority / 1000)
+            ->values();
         $validated = $request->validate([
             'market_category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
         ]);

@@ -191,6 +191,8 @@ const createGlobalSearchOption = (suggestion, index) => {
         stock: 'Stock',
         fund: 'Mutual fund',
         sector: 'Sector',
+        page: 'Page',
+        everything: 'All results',
     }[suggestion.type] || 'Result';
     metadata.appendChild(typeLabel);
 
@@ -224,7 +226,7 @@ globalSearchInput?.addEventListener('input', () => {
     }
 
     if (globalSearchStatus) {
-        globalSearchStatus.textContent = 'Searching stocks, sectors, and mutual-fund schemes...';
+        globalSearchStatus.textContent = 'Searching stocks, sectors, mutual-fund schemes and pages...';
     }
     globalSearchResults?.setAttribute('aria-busy', 'true');
 
@@ -253,14 +255,24 @@ globalSearchInput?.addEventListener('input', () => {
             }
 
             const suggestions = payload.suggestions;
+            const resultsUrl = new URL(globalSearchForm?.getAttribute('action') ?? '/search', window.location.origin);
+            resultsUrl.searchParams.set('q', term);
+            suggestions.push({
+                type: 'everything',
+                value: '',
+                label: `See everything for “${term}”`,
+                detail: 'Every module that has data on it, as your plan allows',
+                url: resultsUrl.toString(),
+            });
             globalSearchResults.replaceChildren(
                 ...suggestions.map((suggestion, index) => createGlobalSearchOption(suggestion, index))
             );
-            globalSearchInput.setAttribute('aria-expanded', String(suggestions.length > 0));
-            globalSearchStatus.textContent = suggestions.length > 0
-                ? `${suggestions.length} result${suggestions.length === 1 ? '' : 's'} found. Use the arrow keys to navigate.`
-                : 'No matches found. Press Enter to search 52-week high data.';
-            setActiveGlobalSearchOption(suggestions.length > 0 ? 0 : -1);
+            const matchCount = suggestions.length - 1;
+            globalSearchInput.setAttribute('aria-expanded', 'true');
+            globalSearchStatus.textContent = matchCount > 0
+                ? `${matchCount} match${matchCount === 1 ? '' : 'es'} found. Use the arrow keys to navigate.`
+                : 'No quick matches. Press Enter to search everywhere.';
+            setActiveGlobalSearchOption(0);
         } catch (error) {
             if (error.name !== 'AbortError') {
                 globalSearchStatus.textContent = 'Search could not be completed. Please try again.';
@@ -479,6 +491,161 @@ document.addEventListener('click', (event) => {
             setRegionsLoading(true);
         }
     }
+});
+
+/**
+ * Slow-page progress. When moving to a page takes more than a moment (MF Trends on a cold cache can
+ * take tens of seconds), show a thin bar at the top and, after two seconds, a card with what is being
+ * prepared, the seconds elapsed and an estimate learnt from how long that page took last time.
+ */
+const PAGE_LOAD_STORAGE_KEY = 'investingiq.pageLoadSeconds';
+const PAGE_PROGRESS_MESSAGES = {
+    '/mutual-funds/signals': {
+        title: 'Preparing the Fund Flow Tracker',
+        steps: ['Reading this month’s fund buying and selling', 'Comparing with earlier months', 'Finding unusual moves by sector and stock', 'Almost there, laying out the signals'],
+    },
+    '/mutual-funds': {
+        title: 'Preparing MF Trends',
+        steps: ['Reading over 3 lakh mutual-fund holdings', 'Comparing holdings month by month', 'Matching fund holdings to listed stocks', 'Ranking the stocks funds are buying and selling', 'Almost there, laying out the table'],
+    },
+    '/re-emergence': {
+        title: 'Preparing Re-Emergence',
+        steps: ['Reading the 52-week high and volume history', 'Finding stocks returning after a gap', 'Almost there'],
+    },
+    '/date-matrix': {
+        title: 'Preparing the Date Matrix',
+        steps: ['Reading day-by-day appearances', 'Building the date grid', 'Almost there'],
+    },
+};
+const PAGE_PROGRESS_FALLBACK = { title: 'Loading the page', steps: ['Fetching the latest data', 'Working out the results', 'Almost there'] };
+
+const readPageLoadTimes = () => {
+    try {
+        return JSON.parse(window.localStorage.getItem(PAGE_LOAD_STORAGE_KEY) ?? '{}') ?? {};
+    } catch {
+        return {};
+    }
+};
+
+// Remember how long the server took to prepare this page, to estimate the next visit.
+(() => {
+    const [navigation] = performance.getEntriesByType('navigation');
+    if (!navigation || navigation.responseStart <= 0) {
+        return;
+    }
+    const times = readPageLoadTimes();
+    times[window.location.pathname] = Math.round((navigation.responseStart - navigation.requestStart) / 100) / 10;
+    try {
+        window.localStorage.setItem(PAGE_LOAD_STORAGE_KEY, JSON.stringify(times));
+    } catch {
+        // Private browsing or full storage: estimates are a nicety.
+    }
+})();
+
+const pageProgress = (() => {
+    const bar = document.querySelector('[data-page-progress-bar]');
+    const card = document.querySelector('[data-page-progress-card]');
+    if (!bar || !card) {
+        return null;
+    }
+    const barFill = bar.querySelector('[data-page-progress-fill]');
+    const cardFill = card.querySelector('[data-page-progress-card-fill]');
+    const title = card.querySelector('[data-page-progress-title]');
+    const step = card.querySelector('[data-page-progress-step]');
+    const elapsedLabel = card.querySelector('[data-page-progress-elapsed]');
+    const etaLabel = card.querySelector('[data-page-progress-eta]');
+    let timers = [];
+
+    const stop = () => {
+        timers.forEach((timer) => window.clearTimeout(timer));
+        timers.forEach((timer) => window.clearInterval(timer));
+        timers = [];
+        bar.classList.add('hidden');
+        card.classList.add('hidden');
+        barFill.style.width = '0';
+        cardFill.style.width = '0';
+    };
+
+    const start = (url) => {
+        stop();
+        const messages = Object.entries(PAGE_PROGRESS_MESSAGES).find(([path]) => url.pathname === path || url.pathname.startsWith(`${path}/`))?.[1] ?? PAGE_PROGRESS_FALLBACK;
+        const remembered = Number(readPageLoadTimes()[url.pathname] ?? 0);
+        // A quick last visit says nothing about a cold one, so only longer loads are used as an estimate.
+        const estimate = remembered >= 3 ? remembered : null;
+        const startedAt = performance.now();
+        title.textContent = `${messages.title}…`;
+
+        const tick = () => {
+            const elapsed = (performance.now() - startedAt) / 1000;
+            const percent = estimate
+                ? (elapsed <= estimate ? (elapsed / estimate) * 90 : 90 + 7 * (1 - Math.exp(-(elapsed - estimate) / 15)))
+                : 95 * (1 - Math.exp(-elapsed / 10));
+            const width = `${Math.min(97, percent).toFixed(1)}%`;
+            barFill.style.width = width;
+            cardFill.style.width = width;
+            step.textContent = messages.steps[Math.min(messages.steps.length - 1, Math.floor((percent / 100) * messages.steps.length))];
+            elapsedLabel.textContent = `${Math.floor(elapsed)} s`;
+            if (estimate) {
+                etaLabel.textContent = elapsed <= estimate
+                    ? `about ${Math.max(1, Math.ceil(estimate - elapsed))} s left (based on your last visit)`
+                    : 'taking a little longer than last time…';
+            } else {
+                etaLabel.textContent = elapsed >= 8 ? 'a large calculation, thanks for your patience' : '';
+            }
+        };
+
+        timers.push(window.setTimeout(() => {
+            bar.classList.remove('hidden');
+            tick();
+            timers.push(window.setInterval(tick, 250));
+        }, 500));
+        timers.push(window.setTimeout(() => card.classList.remove('hidden'), 2000));
+        // A navigation that never leaves the page (a cancelled or failed load) must not leave the card up.
+        timers.push(window.setTimeout(stop, 120000));
+    };
+
+    window.addEventListener('pageshow', stop);
+
+    return { start };
+})();
+
+const shouldShowPageProgress = (url) => url.origin === window.location.origin
+    && !/(download|export)|\.(zip|csv|json|xlsx|pdf|docx)$/i.test(url.pathname)
+    && !(url.pathname === window.location.pathname && url.search === window.location.search && url.hash !== '');
+
+document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!pageProgress || !link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+        || link.target === '_blank' || link.hasAttribute('download') || link.hasAttribute('data-no-progress')
+        || /^(#|javascript:)/i.test(link.getAttribute('href') ?? '')) {
+        return;
+    }
+    const url = new URL(link.href, window.location.href);
+    if (!/^https?:$/.test(url.protocol) || !shouldShowPageProgress(url)) {
+        return;
+    }
+    // Wait a tick: links handled by scripts (modals, tabs) cancel the navigation.
+    window.setTimeout(() => {
+        if (!event.defaultPrevented) {
+            pageProgress.start(url);
+        }
+    }, 0);
+});
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!pageProgress || !(form instanceof HTMLFormElement) || form.target === '_blank' || form.hasAttribute('data-no-progress')) {
+        return;
+    }
+    const url = new URL(event.submitter?.getAttribute('formaction') || form.action, window.location.href);
+    if (!shouldShowPageProgress(url)) {
+        return;
+    }
+    window.setTimeout(() => {
+        if (!event.defaultPrevented) {
+            pageProgress.start(url);
+        }
+    }, 0);
 });
 
 // Chart.js is only downloaded on pages that actually contain a chart canvas.

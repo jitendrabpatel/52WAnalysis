@@ -19,6 +19,7 @@
 
         <!-- CSV Export & Quick Actions -->
         <div class="flex items-center gap-2">
+            @if(auth()->user()?->isAdmin())
             <a href="{{ route('re-emergence.export', ['tab' => $tab, 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory]) }}"
                class="inline-flex items-center px-3.5 py-2 text-xs font-bold rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-600/20 transition shadow-sm">
                 <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -26,6 +27,7 @@
                 </svg>
                 Export List (.csv)
             </a>
+            @endif
         </div>
     </div>
 

@@ -24,7 +24,12 @@
 @section('content')
 <div class="mx-auto max-w-6xl space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <a href="{{ route('insights.stock', $stock->symbol) }}" class="text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300">← 360° report</a>
+        <div class="flex flex-wrap items-center gap-3">
+            <a href="{{ route('insights.stock', $stock->symbol) }}" class="text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300">← 360° report</a>
+            @if(($reportsLimit ?? null) !== null)
+                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ $reportsRemaining }} of {{ $reportsLimit }} company reports left in {{ now()->format('F') }}</span>
+            @endif
+        </div>
         <div class="flex flex-wrap items-center gap-2">
             @if($report)
                 <a href="{{ route('research.download', $stock->symbol) }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 shadow-sm hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">⬇ Download Word (.docx)</a>
@@ -103,9 +108,13 @@
             </div>
         @endif
 
-        @if($report['shows_admin'])
+        @if($report['is_admin_view'] ?? $report['shows_admin'])
             <div class="rounded-2xl border border-amber-400/50 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="note">
-                <strong>Admin view.</strong> Gold-marked items (rating, fair value, entry range, position size) are hidden from clients: giving them to paying users needs SEBI Research Analyst registration.
+                @if($report['registered'] ?? false)
+                    <strong>Admin view.</strong> Gold-marked items (rating, fair value, entry range, position size) are shown to onboarded clients with your Research Analyst disclosures, and logged.
+                @else
+                    <strong>Internal view.</strong> Gold-marked items (rating, fair value, entry range, position size) and parts marked “Hidden from users” (valuation calls, scenario values, thesis, verdict) are visible to you only: InvestingIQ runs in analytics mode, and giving them to users needs SEBI Research Analyst registration.
+                @endif
             </div>
         @endif
 
@@ -134,6 +143,7 @@
                         @endphp
                         <div @class(['rounded-xl border-2 border-dashed border-amber-400/70 p-2' => $admin, 'border-l-4 border-violet-400 pl-3' => ($block['ai'] ?? false) && ! $admin])>
                             @if($admin)<div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">Admin only</div>@endif
+                            @if(($block['opinion'] ?? false) && ($report['is_admin_view'] ?? false) && ! ($report['registered'] ?? false))<div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Hidden from users (opinion)</div>@endif
                             @if(($block['ai'] ?? false) && $block['type'] === 'heading')<div class="text-[10px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300">🤖 Written by the AI analyst: judgement, check before relying on it</div>@endif
                             @switch($block['type'])
                                 @case('paragraph')
@@ -236,8 +246,15 @@
                     <li>▸ {{ $source['name'] }}@if($source['url']) – <a href="{{ $source['url'] }}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline dark:text-indigo-300">{{ $source['url'] }}</a>@endif</li>
                 @endforeach
             </ul>
-            <p class="mt-3 italic">This report presents published data, calculations and model illustrations for information only. It is not investment advice. Items marked “{{ \App\Services\Research\ResearchReportBuilder::AWAITING }}” must be checked in the linked primary documents.</p>
+            @if(($report['registered'] ?? false) && $report['shows_admin'])
+                <p class="mt-3 italic">Items marked “{{ \App\Services\Research\ResearchReportBuilder::AWAITING }}” must be checked in the linked primary documents.</p>
+            @else
+                <p class="mt-3 italic">This report presents published data, calculations and model illustrations for information only. It is not investment advice or a research recommendation. InvestingIQ is not registered with SEBI as a Research Analyst or Investment Adviser. Items marked “{{ \App\Services\Research\ResearchReportBuilder::AWAITING }}” must be checked in the linked primary documents.</p>
+            @endif
         </section>
+        @if(($report['registered'] ?? false) && $report['shows_admin'])
+            <x-compliance.ra-disclosure :symbols="[$stock->symbol]" />
+        @endif
     @endif
 </div>
 @endsection

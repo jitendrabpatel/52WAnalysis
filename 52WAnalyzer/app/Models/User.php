@@ -218,14 +218,14 @@ class User extends Authenticatable implements PasskeyUser
             // Basic Free features
             'risk_calculator_basic' => true,
 
-            // Starter features (₹999/mo)
+            // Starter features (legacy checks; plans and prices live in config/plans.php)
             'momentum_dashboard', 'volume_gainers', 'date_matrix_7d', 're_emergence_5d', 'trade_journal_basic' => $this->isStarter(),
 
-            // Pro features (₹2,499/mo)
+            // Pro features
             'date_matrix_full', 're_emergence_10d', 're_emergence_15d', 'trading_engine_candidates',
             'avoid_list', 'pattern_scanner', 'trade_journal_export' => $this->isPro(),
 
-            // Elite features (₹4,999/mo)
+            // Elite features
             'strategy_simulation', 'batch_journal_ingestion', 'confluence_engine',
             'live_scraper_triggers', 'priority_support' => $this->isElite(),
 
@@ -242,13 +242,13 @@ class User extends Authenticatable implements PasskeyUser
             return ['name' => 'SUPER ADMIN', 'color' => 'red', 'icon' => '⚡', 'bg' => 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'];
         }
         if ($this->isElite()) {
-            return ['name' => 'ELITE SUBSCRIBER', 'color' => 'purple', 'icon' => '👑', 'bg' => 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30'];
+            return ['name' => strtoupper((string) config('plans.plans.ELITE.name')), 'color' => 'purple', 'icon' => '👑', 'bg' => 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30'];
         }
         if ($this->isPro()) {
-            return ['name' => $this->isTrialActive() ? 'PRO TRIAL (7D)' : 'PRO SWING TRADER', 'color' => 'indigo', 'icon' => '⭐', 'bg' => 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30'];
+            return ['name' => $this->isTrialActive() ? 'FREE TRIAL (7D)' : strtoupper((string) config('plans.plans.PRO.name')), 'color' => 'indigo', 'icon' => '⭐', 'bg' => 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30'];
         }
         if ($this->isStarter()) {
-            return ['name' => 'STARTER TRADER', 'color' => 'blue', 'icon' => '🚀', 'bg' => 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'];
+            return ['name' => strtoupper((string) config('plans.plans.STARTER.name')), 'color' => 'blue', 'icon' => '🚀', 'bg' => 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'];
         }
 
         return ['name' => 'FREE GUEST', 'color' => 'slate', 'icon' => '👤', 'bg' => 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30'];

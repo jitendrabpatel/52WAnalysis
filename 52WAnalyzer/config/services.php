@@ -63,6 +63,12 @@ return [
         'research_model' => env('GROQ_RESEARCH_MODEL', 'openai/gpt-oss-120b'),
     ],
 
+    // Scheduled tasks and queued jobs normally run from a server cron (`php artisan schedule:run` every
+    // minute). Without one, production runs them after answering visitors' page requests instead.
+    'scheduler' => [
+        'web_fallback' => (bool) env('SCHEDULER_WEB_FALLBACK', env('APP_ENV') === 'production'),
+    ],
+
     // Google Gemini (free key at https://aistudio.google.com/apikey). Used first for research reports:
     // it reads whole documents and can search the web, with sources. Falls back to Groq when absent
     // or out of its daily free allowance.

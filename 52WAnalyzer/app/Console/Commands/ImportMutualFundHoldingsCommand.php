@@ -53,6 +53,7 @@ class ImportMutualFundHoldingsCommand extends Command
         $linked = app(MutualFundStockMatcher::class)->linkUnlinked();
         $this->line("Linked {$linked} more holding rows to stocks by official company name.");
         $this->call('mutual-funds:build-flows');
+        $this->call('mutual-funds:warm-cache');
 
         return self::SUCCESS;
     }

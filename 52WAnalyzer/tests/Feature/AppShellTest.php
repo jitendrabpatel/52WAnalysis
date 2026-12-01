@@ -19,7 +19,7 @@ class AppShellTest extends TestCase
             ->assertSee('id="mobile-nav-drawer"', false)
             ->assertSee('data-global-search-input', false)
             ->assertSee('aria-keyshortcuts="Control+K Meta+K"', false)
-            ->assertSee('ISINs are not indexed', false)
+            ->assertSee('action="'.route('search').'"', false)
             ->assertSee('aria-label="Quick navigation"', false)
             ->assertSee('Risk Calculator')
             ->assertDontSee(route('watchlists.index'), false)

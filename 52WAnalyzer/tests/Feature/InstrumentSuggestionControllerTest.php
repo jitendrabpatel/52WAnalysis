@@ -33,7 +33,7 @@ class InstrumentSuggestionControllerTest extends TestCase
             ->assertJsonPath('suggestions.0.value', 'RELIANCE')
             ->assertJsonPath('suggestions.0.label', 'Reliance Industries')
             ->assertJsonPath('suggestions.0.detail', 'Main Board · NIFTY 50')
-            ->assertJsonPath('suggestions.0.url', route('dashboard', ['search' => 'RELIANCE']));
+            ->assertJsonPath('suggestions.0.url', route('search', ['q' => 'RELIANCE']));
     }
 
     public function test_fund_suggestions_deduplicate_scheme_holdings(): void
@@ -62,7 +62,7 @@ class InstrumentSuggestionControllerTest extends TestCase
             ->assertJsonPath('suggestions.0.url', route('mutual-funds.index', ['scheme_code' => 12345]));
     }
 
-    public function test_sector_suggestions_are_deduplicated_and_link_to_filtered_dashboard_results(): void
+    public function test_sector_suggestions_are_deduplicated_and_link_to_search_results(): void
     {
         foreach (['SECTORONE', 'SECTORTWO'] as $symbol) {
             Stock::create([
@@ -79,7 +79,7 @@ class InstrumentSuggestionControllerTest extends TestCase
             ->assertJsonCount(1, 'suggestions')
             ->assertJsonPath('suggestions.0.type', 'sector')
             ->assertJsonPath('suggestions.0.value', 'Information Technology')
-            ->assertJsonPath('suggestions.0.url', route('dashboard', ['search' => 'Information Technology']));
+            ->assertJsonPath('suggestions.0.url', route('search', ['q' => 'Information Technology']));
     }
 
     public function test_global_suggestions_include_stocks_funds_and_sectors(): void

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Technical Pattern Scanner - InvestingIQ')
+@section('title', 'Chart Patterns - Breakout Scanner - InvestingIQ')
 
 @section('content')
 <div class="space-y-6">
@@ -8,13 +8,13 @@
     <!-- Navigation Subtabs -->
     <div class="flex items-center space-x-3 border-b border-slate-200 dark:border-slate-800 pb-3">
         <a href="{{ route('trading-engine.candidates') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition flex items-center gap-2">
-            <span>🎯</span> Trade Candidates
+            <span>🎯</span> Breakouts
         </a>
         <a href="{{ route('trading-engine.avoid') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition flex items-center gap-2">
-            <span>🚫</span> Avoid List
+            <span>⚠️</span> Risk Flags
         </a>
         <a href="{{ route('trading-engine.patterns') }}" class="px-4 py-2 rounded-xl text-sm font-bold bg-indigo-50 dark:bg-indigo-600/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 flex items-center gap-2">
-            <span>📈</span> Pattern Scanner
+            <span>📈</span> Chart Patterns
             <span class="px-2 py-0.5 text-xs rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-200 font-bold">{{ $totalPatterns }}</span>
         </a>
     </div>

@@ -96,7 +96,7 @@
                     <h2 class="text-sm font-bold text-slate-900 dark:text-white">📊 Fund buying &amp; selling, month by month</h2>
                     <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Actively managed funds only, measured in shares (bonus issues and splits adjusted), valued at month-end prices.</p>
                 </div>
-                <a href="{{ route('mutual-funds.signals', ['view' => 'unusual']) }}" class="text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300">Fund Flow Signals →</a>
+                <a href="{{ route('mutual-funds.signals', ['view' => 'unusual']) }}" class="text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300">Fund Flow Tracker →</a>
             </div>
             @if(! $f['available'])
                 <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ $f['reason'] }}</p>

@@ -172,7 +172,7 @@
                     <button type="submit" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold">Filter holdings</button>
                 </form>
             </div>
-            <x-ui.data-table label="Portfolio holdings" export-name="portfolio-holdings">
+            <x-ui.data-table :own-data="true" label="Portfolio holdings" export-name="portfolio-holdings">
                     <thead>
                         <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                             <th class="py-3 px-4">Holding</th>
@@ -255,7 +255,7 @@
         @if($report['look_through']['stocks'] !== [])
             <section class="glass-panel p-5 rounded-2xl">
                 <h2 class="font-bold text-slate-900 dark:text-white">Fund underlying holdings &amp; direct-stock overlap</h2>
-                <x-ui.data-table label="Asset prices" export-name="asset-prices">
+                <x-ui.data-table :own-data="true" label="Asset prices" export-name="asset-prices">
                         <thead><tr class="text-left text-[11px] uppercase text-slate-500"><th class="py-2">Underlying stock</th><th class="py-2">Sector</th><th class="py-2 text-right">Fund exposure</th><th class="py-2 text-right">Direct holding</th></tr></thead>
                         <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                             @foreach($report['look_through']['stocks'] as $underlying)
@@ -378,7 +378,7 @@
                 </div>
                 <div class="text-xs text-slate-500 dark:text-slate-400">Fees paid: ₹{{ number_format($summary['fees_paid'], 2) }} · Dividends: ₹{{ number_format($summary['dividend_income'], 2) }}</div>
             </div>
-            <x-ui.data-table label="Portfolio transactions" export-name="portfolio-transactions">
+            <x-ui.data-table :own-data="true" label="Portfolio transactions" export-name="portfolio-transactions">
                     <thead><tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] uppercase text-slate-500"><th class="py-3 px-4">Date</th><th class="py-3 px-4">Asset</th><th class="py-3 px-4">Action</th><th class="py-3 px-4 text-right">Units</th><th class="py-3 px-4 text-right">Price / amount</th><th class="py-3 px-4 text-right">Fees</th><th class="py-3 px-4"></th></tr></thead>
                     <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                         @forelse($report['transactions'] as $transaction)

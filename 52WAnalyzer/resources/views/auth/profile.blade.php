@@ -116,7 +116,7 @@
                     <span class="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px] font-semibold">✓ Volume Gainers</span>
                     <span class="px-2 py-0.5 rounded-lg {{ $user->isStarter() ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400' }} text-[10px] font-semibold">✓ Date Matrix (7D+)</span>
                     <span class="px-2 py-0.5 rounded-lg {{ $user->isPro() ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400' }} text-[10px] font-semibold">✓ Re-Emergence (>5, >10, >15)</span>
-                    <span class="px-2 py-0.5 rounded-lg {{ $user->isPro() ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400' }} text-[10px] font-semibold">✓ Pattern Scanner & Avoid List</span>
+                    <span class="px-2 py-0.5 rounded-lg {{ $user->isPro() ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400' }} text-[10px] font-semibold">✓ Breakout Scanner</span>
                     <span class="px-2 py-0.5 rounded-lg {{ $user->isElite() ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400' }} text-[10px] font-semibold">✓ Strategy Forward-Simulator</span>
                     <span class="px-2 py-0.5 rounded-lg {{ $user->isElite() ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400' }} text-[10px] font-semibold">✓ Batch Journal Ingestion</span>
                 </div>

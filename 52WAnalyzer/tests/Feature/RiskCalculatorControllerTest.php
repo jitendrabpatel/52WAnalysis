@@ -35,7 +35,8 @@ class RiskCalculatorControllerTest extends TestCase
             ->assertViewHas('entry', 120.0)
             ->assertViewHas('sl', 114.0)
             ->assertViewHas('target', 132.0)
-            ->assertViewHas('topCandidates', fn ($candidates): bool => $candidates->count() === 1);
+            // Ready-made stops are recommendations: not offered to visitors in analytics mode (see Compliance).
+            ->assertViewHas('topCandidates', fn ($candidates): bool => $candidates->isEmpty());
     }
 
     public function test_risk_calculator_query_parameters_override_archived_defaults(): void

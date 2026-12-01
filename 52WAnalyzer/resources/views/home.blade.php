@@ -4,7 +4,7 @@
 
 @php
     $tiles = [
-        ['📈', 'Daily 52-week-high and volume signals', 'See which stocks are breaking out and which are attracting unusual volume, refreshed from NSE every trading day.'],
+        ['📈', 'Daily 52-week highs and volume spikes', 'See which stocks made new 52-week highs and which are attracting unusual volume, refreshed from NSE every trading day.'],
         ['🏦', 'What fund houses are buying and selling', 'Click any stock to see which mutual funds added or trimmed it, month by month.'],
         ['🧭', '360° portfolio analyser', 'Trend, deals, filings and news for the stocks you hold, in one report, scanned for you every day.'],
         ['🧮', 'Position sizing and trade journal', 'Work out how much to risk, log your trades and learn from the results.'],
@@ -28,7 +28,7 @@
             Know what the market, the funds and your portfolio are <span class="bg-gradient-to-r from-indigo-600 to-emerald-500 bg-clip-text text-transparent">really doing</span>
         </h1>
         <p class="mx-auto max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400 sm:text-base">
-            InvestingIQ turns NSE data, mutual-fund holdings, exchange filings and news into clear signals for Indian investors and traders.
+            InvestingIQ turns NSE data, mutual-fund holdings, exchange filings and news into clear, factual analytics for Indian investors and traders.
         </p>
         <div class="flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a href="{{ route('register') }}" class="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:opacity-95 sm:w-auto">🚀 Start my free trial</a>
@@ -125,7 +125,7 @@
             ['Do I need a card for the free trial?', 'No. You only verify your email and mobile number. You are asked to pay only if you decide to continue.'],
             ['What happens when the trial or my plan ends?', 'Your account and portfolio stay safe. Paid tools lock until you renew, and we remind you before that happens.'],
             ['How do I pay?', 'UPI, cards and net banking, through a secure payment gateway. A GST invoice is available for every payment.'],
-            ['Is this investment advice?', 'No. InvestingIQ shows data, signals and summaries for information only. It does not tell you to buy or sell. Please consult a SEBI-registered adviser before investing.'],
+            ['Is this investment advice?', 'No. InvestingIQ shows data, analytics and summaries for information and education only. It does not tell you to buy or sell, and it is not registered with SEBI as an Investment Adviser or Research Analyst. Please consult a SEBI-registered adviser before investing.'],
         ] as [$question, $answer])
             <details class="glass-panel rounded-2xl border border-slate-200 px-4 py-3 dark:border-slate-800">
                 <summary class="cursor-pointer text-sm font-bold text-slate-900 dark:text-white">{{ $question }}</summary>

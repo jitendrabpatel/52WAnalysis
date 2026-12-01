@@ -7,11 +7,22 @@ use App\Models\DailyVolumeGainer;
 use App\Models\DataArchive;
 use App\Services\DailyAnalysisService;
 use App\Services\DataArchiveService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use ZipArchive;
 
 class ArchiveController extends Controller
 {
+    /** @var array<int, string> */
+    private const FILE_TYPES = ['52wh', 'vg', 'bhavcopy'];
+
+    /** @var array<int, int> */
+    public const PAGE_SIZES = [25, 50, 100, 250];
+
     public function __construct(
         protected DataArchiveService $archiveService,
         protected DailyAnalysisService $dailyService
@@ -44,16 +55,10 @@ class ArchiveController extends Controller
             }
         }
 
-        $query = DataArchive::orderBy('trade_date', 'desc');
+        $filters = $this->filters($request);
+        $archives = $this->filteredArchives($filters)->paginate($filters['per_page'])->withQueryString();
 
-        if ($status = $request->get('status')) {
-            if ($status !== 'ALL') {
-                $query->where('status', $status);
-            }
-        }
-
-        $archives = $query->paginate(25)->withQueryString();
-
+        $statuses = DataArchive::query()->whereNotNull('status')->distinct()->orderBy('status')->pluck('status');
         $totalArchives = DataArchive::count();
         $completeArchives = DataArchive::where('status', 'COMPLETE')->count();
         $totalArchived52wh = DataArchive::sum('total_52wh');
@@ -64,8 +69,96 @@ class ArchiveController extends Controller
             'totalArchives',
             'completeArchives',
             'totalArchived52wh',
-            'totalArchivedVg'
+            'totalArchivedVg',
+            'filters',
+            'statuses'
         ));
+    }
+
+    /**
+     * One ZIP of every archived file for the dates ticked on the page, or for all dates matching the filters.
+     */
+    public function bulkDownload(Request $request): BinaryFileResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'dates' => ['sometimes', 'array', 'max:2000'],
+            'dates.*' => ['date_format:Y-m-d'],
+            'types' => ['sometimes', 'array'],
+            'types.*' => [Rule::in(self::FILE_TYPES)],
+        ]);
+        $types = $validated['types'] ?? self::FILE_TYPES;
+        $query = isset($validated['dates'])
+            ? DataArchive::query()->whereIn(DB::raw('DATE(trade_date)'), $validated['dates'])->orderBy('trade_date', 'desc')
+            : $this->filteredArchives($this->filters($request));
+        $dates = $query->pluck('trade_date')->map(fn ($date): string => date_create((string) $date)->format('Y-m-d'))->unique()->values();
+
+        if ($dates->isEmpty()) {
+            return redirect()->route('archives.index', $request->except(['dates', 'types']))->with('error', 'No archived dates match, so there was nothing to download.');
+        }
+
+        set_time_limit(600);
+        $path = tempnam(sys_get_temp_dir(), 'archives');
+        $zip = new ZipArchive;
+        abort_unless($zip->open($path, ZipArchive::OVERWRITE) === true, 500, 'Could not create the ZIP file.');
+
+        $manifest = ['trade_date,52wh,vg,bhavcopy'];
+        foreach ($dates as $date) {
+            $included = [];
+            foreach ($types as $type) {
+                $content = $this->archiveContent($date, $type);
+                if ($content === null || $content === '') {
+                    $included[$type] = 'no';
+
+                    continue;
+                }
+                $zip->addFromString("{$date}/{$type}_{$date}.".($type === 'bhavcopy' ? 'csv' : 'json'), $content);
+                $included[$type] = 'yes';
+            }
+            $manifest[] = implode(',', [$date, $included['52wh'] ?? '-', $included['vg'] ?? '-', $included['bhavcopy'] ?? '-']);
+        }
+        $zip->addFromString('manifest.csv', implode('
+', $manifest).'
+');
+        $zip->close();
+
+        $name = $dates->count() === 1
+            ? "archives_{$dates->first()}.zip"
+            : "archives_{$dates->last()}_to_{$dates->first()}.zip";
+
+        return response()->download($path, $name, ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
+    }
+
+    /**
+     * @return array{status: string, from: string|null, to: string|null, per_page: int}
+     */
+    private function filters(Request $request): array
+    {
+        $validated = $request->validate([
+            'status' => ['nullable', 'string', 'max:20'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'per_page' => ['nullable', 'integer', Rule::in(self::PAGE_SIZES)],
+        ]);
+
+        return [
+            'status' => $validated['status'] ?? 'ALL',
+            'from' => $validated['from'] ?? null,
+            'to' => $validated['to'] ?? null,
+            'per_page' => (int) ($validated['per_page'] ?? self::PAGE_SIZES[0]),
+        ];
+    }
+
+    /**
+     * @param  array{status: string, from: string|null, to: string|null, per_page: int}  $filters
+     * @return Builder<DataArchive>
+     */
+    private function filteredArchives(array $filters): Builder
+    {
+        return DataArchive::query()
+            ->when($filters['status'] !== 'ALL', fn (Builder $query) => $query->where('status', $filters['status']))
+            ->when($filters['from'], fn (Builder $query, string $from) => $query->whereDate('trade_date', '>=', $from))
+            ->when($filters['to'], fn (Builder $query, string $to) => $query->whereDate('trade_date', '<=', $to))
+            ->orderBy('trade_date', 'desc');
     }
 
     /**

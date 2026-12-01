@@ -4,15 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Http\Concerns\RespondsWithJson;
 use App\Models\Stock;
+use App\Services\FeatureAccess;
 use App\Services\FundFlows\FundFlowSignals;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Fund Flow Signals: what fund managers actually bought and sold, mined from monthly holdings.
+ * Fund Flow Tracker: what fund managers actually bought and sold, mined from monthly holdings.
  */
 class FundFlowSignalController extends Controller
 {
@@ -28,6 +30,11 @@ class FundFlowSignalController extends Controller
     ];
 
     /**
+     * Views in the advanced tier (fund_flow_signals_advanced); the others come with fund_flow_signals.
+     */
+    public const ADVANCED_VIEWS = ['basket', 'streaks', 'breadth'];
+
+    /**
      * Each view's two directions, first one is the default.
      */
     private const SIDES = [
@@ -39,7 +46,7 @@ class FundFlowSignalController extends Controller
         'sectors' => ['in' => 'Money flowing in', 'out' => 'Money flowing out'],
     ];
 
-    public function index(Request $request, FundFlowSignals $signals): View
+    public function index(Request $request, FundFlowSignals $signals): View|RedirectResponse
     {
         $months = $signals->months();
         $amcs = $signals->amcs();
@@ -60,7 +67,16 @@ class FundFlowSignalController extends Controller
             'amcs.max' => 'Choose up to '.FundFlowSignals::MAX_BASKET_HOUSES.' fund houses.',
         ]);
 
+        // Advanced views, fund-house baskets, index funds and IPO allotments come with the advanced tier.
+        $advanced = app(FeatureAccess::class)->allows('fund_flow_signals_advanced', $request->user());
         $view = $validated['view'] ?? 'unusual';
+        if (! $advanced && in_array($view, self::ADVANCED_VIEWS, true)) {
+            return redirect()->route('pricing.index', ['required_tier' => app(FeatureAccess::class)->requiredTier('fund_flow_signals_advanced')])
+                ->with('error', 'That fund-flow view comes with the '.config('plans.plans.ELITE.name').' plan.');
+        }
+        if (! $advanced) {
+            $validated = array_diff_key($validated, array_flip(['amcs', 'passive', 'listings']));
+        }
         $side = array_key_exists($validated['side'] ?? '', self::SIDES[$view]) ? $validated['side'] : array_key_first(self::SIDES[$view]);
         $category = ($validated['category'] ?? 'ALL') === 'ALL' ? null : $validated['category'];
         $selectedAmcs = array_values(array_unique($validated['amcs'] ?? []));
@@ -81,6 +97,8 @@ class FundFlowSignalController extends Controller
 
         return view('mutual_funds.signals', [
             'views' => self::VIEWS,
+            'advancedViews' => self::ADVANCED_VIEWS,
+            'advanced' => $advanced,
             'view' => $view,
             'sides' => self::SIDES[$view],
             'side' => $side,

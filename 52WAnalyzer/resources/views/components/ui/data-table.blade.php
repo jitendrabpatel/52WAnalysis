@@ -2,12 +2,20 @@
     'label' => 'Financial data table',
     'caption' => null,
     'exportName' => null,
+    // Market data is never downloadable for users (it is what they subscribe to see); their own data is.
+    'ownData' => false,
 ])
+
+@php
+    $canExport = $exportName && ($ownData || (auth()->user()?->isAdmin() ?? false));
+@endphp
 
 <div data-data-table data-skeleton-region data-export-filename="{{ $exportName }}">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3" data-table-toolbar>
         <p class="text-xs text-slate-500 dark:text-slate-400">
-            Export includes rows on this page after filters and sorting.
+            @if($canExport)
+                Export includes rows on this page after filters and sorting.
+            @endif
         </p>
         <div class="flex flex-wrap items-end gap-2">
             <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 md:hidden">
@@ -20,7 +28,7 @@
                     <option value="">Choose a column</option>
                 </select>
             </label>
-            @if($exportName)
+            @if($canExport)
                 <button
                     type="button"
                     data-table-export="csv"

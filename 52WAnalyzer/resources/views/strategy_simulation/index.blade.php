@@ -367,7 +367,7 @@
         </div>
 
         <!-- Trade Table -->
-        <x-ui.data-table label="Simulated trades" export-name="strategy-simulation-simulated-trades">
+        <x-ui.data-table :own-data="true" label="Simulated trades" export-name="strategy-simulation-simulated-trades">
                 <thead class="bg-slate-50 dark:bg-slate-850 text-slate-600 dark:text-slate-400 uppercase tracking-wider text-[10px] font-bold">
                     <tr>
                         <th class="px-4 py-3">Symbol</th>

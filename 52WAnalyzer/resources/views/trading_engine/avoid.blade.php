@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Avoid List & Diagnostics - InvestingIQ')
+@section('title', 'Risk Flags - Breakout Scanner - InvestingIQ')
 
 @section('content')
 <div class="space-y-6">
@@ -8,14 +8,14 @@
     <!-- Navigation Subtabs -->
     <div class="flex items-center space-x-3 border-b border-slate-200 dark:border-slate-800 pb-3">
         <a href="{{ route('trading-engine.candidates') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition flex items-center gap-2">
-            <span>🎯</span> Trade Candidates
+            <span>🎯</span> Breakouts
         </a>
         <a href="{{ route('trading-engine.avoid') }}" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-50 dark:bg-rose-600/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 flex items-center gap-2">
-            <span>🚫</span> Avoid List
+            <span>⚠️</span> Risk Flags
             <span class="px-2 py-0.5 text-xs rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-200 font-bold">{{ $totalRejected }}</span>
         </a>
         <a href="{{ route('trading-engine.patterns') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition flex items-center gap-2">
-            <span>📈</span> Pattern Scanner
+            <span>📈</span> Chart Patterns
         </a>
     </div>
 
@@ -27,9 +27,9 @@
             </svg>
         </div>
         <div>
-            <h3 class="text-base font-bold text-slate-900 dark:text-white">Algorithmic Capital Preservation Diagnostics</h3>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Risk flags from the screening rules</h3>
             <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                This diagnostic replaces the confusing Avoid List sheet from Excel. The engine actively rejects stocks that exhibit high risk characteristics (extended prices, thin liquidity, unfavorable risk-to-reward ratios, or extreme ATR volatility) to protect your trading capital.
+                Stocks from the signal lists that fail one of the screening rules: price stretched far above its averages, thin trading, a low reward-to-risk on the rule-based levels, or very high volatility. These are data filters describing the stock today, not sell calls or advice.
             </p>
         </div>
     </div>

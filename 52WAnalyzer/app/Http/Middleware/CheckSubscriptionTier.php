@@ -12,7 +12,7 @@ class CheckSubscriptionTier
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      * @param  string  $minTier  'starter', 'pro', 'elite', or 'admin'
      */
     public function handle(Request $request, Closure $next, string $minTier = 'starter'): Response
@@ -20,13 +20,18 @@ class CheckSubscriptionTier
         $user = Auth::user();
 
         // If not logged in, redirect to login or pricing
-        if (!$user) {
+        if (! $user) {
             return redirect()->route('login')->with('warning', 'Please sign in or start your 7-day Free Trial to access this premium facility.');
         }
 
         // Admin has universal access
         if ($user->role === 'admin') {
             return $next($request);
+        }
+
+        // Admin-only pages are not sold in any plan, so there is no upgrade to offer.
+        if (strtolower($minTier) === 'admin') {
+            return redirect()->route('dashboard')->with('warning', 'That page is available to administrators only.');
         }
 
         $hasAccess = match (strtolower($minTier)) {
@@ -37,8 +42,9 @@ class CheckSubscriptionTier
             default => $user->isStarter(),
         };
 
-        if (!$hasAccess) {
+        if (! $hasAccess) {
             $requiredTierName = strtoupper($minTier);
+
             return redirect()->route('pricing.index', ['required_tier' => $requiredTierName])
                 ->with('error', "⚡ Premium Feature Locked: Upgrade to the [{$requiredTierName}] tier or higher to access this facility.");
         }

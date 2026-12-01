@@ -21,7 +21,7 @@
                     <div class="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">Latest holdings</div>
                     <div class="mt-1 text-lg font-extrabold text-slate-900 dark:text-white">{{ $months->first()->month_label }}</div>
                 </div>
-                <a href="{{ route('mutual-funds.signals') }}" class="rounded-2xl bg-indigo-600 px-4 py-3 text-center text-sm font-bold text-white shadow hover:bg-indigo-500">🧭 Fund Flow Signals →</a>
+                <a href="{{ route('mutual-funds.signals') }}" class="rounded-2xl bg-indigo-600 px-4 py-3 text-center text-sm font-bold text-white shadow hover:bg-indigo-500">🧭 Fund Flow Tracker →</a>
                 </div>
             @endif
         </div>
@@ -82,6 +82,7 @@
                 @endforeach
             </select>
         </label>
+        @if($fullAccess)
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             AMC
             <select name="amc" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
@@ -91,6 +92,7 @@
                 @endforeach
             </select>
         </label>
+        @endif
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Stock market category
             <select name="market_category" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
@@ -108,22 +110,30 @@
                 @endforeach
             </select>
         </label>
+        @if($fullAccess)
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Min market cap (₹ Cr)
             <input type="number" min="0" step="0.01" name="market_cap_min" value="{{ $marketCapMin }}" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
         </label>
+        @endif
+        @if($fullAccess)
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Max market cap (₹ Cr)
             <input type="number" min="0" step="0.01" name="market_cap_max" value="{{ $marketCapMax }}" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
         </label>
+        @endif
+        @if($fullAccess)
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Min 1M holding change (%)
             <input type="number" min="-100" max="100" step="0.01" name="holding_change_min" value="{{ $holdingChangeMin }}" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
         </label>
+        @endif
+        @if($fullAccess)
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Max 1M holding change (%)
             <input type="number" min="-100" max="100" step="0.01" name="holding_change_max" value="{{ $holdingChangeMax }}" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
         </label>
+        @endif
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Total periods
             <select id="total-periods" name="total_periods" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
@@ -140,6 +150,7 @@
                 @endfor
             </select>
         </label>
+        @if($fullAccess)
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Pattern filter
             <select name="smart_filter" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
@@ -148,10 +159,16 @@
                 <option value="negative" {{ $smartFilter === 'negative' ? 'selected' : '' }}>Selling in target periods</option>
             </select>
         </label>
+        @endif
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Search stock
             <input type="search" name="search" value="{{ $search }}" data-instrument-suggestions="stock" placeholder="Symbol or company name..." class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400">
         </label>
+        @unless($fullAccess)
+            <p class="text-xs text-slate-600 dark:text-slate-300 sm:col-span-2 xl:col-span-4 2xl:col-span-6">
+                🔒 Your plan shows the last {{ $maxPeriods }} months. <a href="{{ route('pricing.index', ['required_tier' => 'PRO']) }}" class="font-bold text-indigo-700 underline dark:text-indigo-300">{{ config('plans.plans.PRO.name') }}</a> adds 12 months of history and fund-house, scheme, market-cap, holding-change and buying/selling filters.
+            </p>
+        @endunless
         <div class="flex gap-2">
             <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">Apply</button>
             <a href="{{ route('mutual-funds.index') }}" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-semibold">Reset</a>

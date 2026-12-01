@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Stock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class MutualFundTrendService
 {
-    private const FACET_CACHE_TTL_SECONDS = 600;
+    private const FACET_CACHE_TTL_SECONDS = 86400;
 
     /**
      * Versioned keys: the cache store only restores scalars and arrays (not
@@ -22,7 +23,10 @@ class MutualFundTrendService
         'mutual-funds.facets.v2.months',
     ];
 
-    private const TRANSITION_CACHE_TTL_SECONDS = 3600;
+    /**
+     * Holdings only change on import, which bumps the cache version, so comparisons can be kept for weeks.
+     */
+    private const TRANSITION_CACHE_TTL_SECONDS = 30 * 86400;
 
     /**
      * Bumping this number orphans every cached month-to-month comparison at once.
@@ -39,6 +43,14 @@ class MutualFundTrendService
         }
 
         Cache::forever(self::TRANSITION_CACHE_VERSION_KEY, (int) Cache::get(self::TRANSITION_CACHE_VERSION_KEY, 1) + 1);
+    }
+
+    /**
+     * Changes whenever holdings are imported; a warm-up done under an older version is out of date.
+     */
+    public static function cacheVersion(): int
+    {
+        return (int) Cache::get(self::TRANSITION_CACHE_VERSION_KEY, 1);
     }
 
     /**
@@ -280,38 +292,39 @@ class MutualFundTrendService
             return collect();
         }
 
-        $months = $this->availableMonths();
-        if ($months->count() < 2) {
+        // What actively managed funds did in the latest month, in split-adjusted shares (the same
+        // figures as the Fund Flow Tracker). Summing portfolio weights instead misleads: the total moves
+        // with prices and with how many schemes were imported each month.
+        $latestMonth = DB::table('mutual_fund_flows')->max('holding_month');
+        if ($latestMonth === null) {
             return collect();
         }
 
-        $latest = $months[0];
-        $previous = $months[1];
         $signals = collect();
-
         foreach (array_chunk($stockIds, 500) as $stockIdChunk) {
-            $rows = DB::table('mutual_fund_holdings')
+            $rows = DB::table('mutual_fund_flows')
                 ->select('stock_id')
-                ->selectRaw(
-                    'SUM(CASE WHEN holding_month = ? THEN weight_pct ELSE 0 END) AS latest_weight',
-                    [$latest->holding_month]
-                )
-                ->selectRaw(
-                    'SUM(CASE WHEN holding_month = ? THEN weight_pct ELSE 0 END) AS previous_weight',
-                    [$previous->holding_month]
-                )
-                ->whereNotNull('stock_id')
+                ->selectRaw('MAX(previous_month) AS previous_month')
+                ->selectRaw('SUM(previous_shares) AS previous_shares, SUM(shares) AS shares, SUM(flow_value_cr) AS flow_value_cr')
+                ->selectRaw('SUM(CASE WHEN share_change > 0 THEN 1 ELSE 0 END) AS buyers, SUM(CASE WHEN share_change < 0 THEN 1 ELSE 0 END) AS sellers')
+                ->selectRaw('SUM(CASE WHEN shares > 0 THEN 1 ELSE 0 END) AS holders')
+                ->where('holding_month', $latestMonth)
+                ->where('is_passive', false)
                 ->whereIn('stock_id', $stockIdChunk)
-                ->whereIn('holding_month', [$latest->holding_month, $previous->holding_month])
                 ->groupBy('stock_id')
                 ->get();
 
             foreach ($rows as $row) {
+                $previousShares = (float) $row->previous_shares;
                 $signals->put((int) $row->stock_id, (object) [
                     'stock_id' => (int) $row->stock_id,
-                    'change' => (float) $row->latest_weight - (float) $row->previous_weight,
-                    'latest_month' => $latest->month_label,
-                    'previous_month' => $previous->month_label,
+                    'change_pct' => $previousShares > 0 ? round(((float) $row->shares / $previousShares - 1) * 100, 1) : null,
+                    'buyers' => (int) $row->buyers,
+                    'sellers' => (int) $row->sellers,
+                    'holders' => (int) $row->holders,
+                    'flow_value_cr' => round((float) $row->flow_value_cr, 1),
+                    'latest_month' => date('M-y', strtotime((string) $latestMonth)),
+                    'previous_month' => $row->previous_month ? date('M-y', strtotime((string) $row->previous_month)) : null,
                 ]);
             }
         }
@@ -453,14 +466,24 @@ class MutualFundTrendService
         ?array $focus = null
     ): Collection {
         // Comparing two months groups ~160k holdings and takes seconds; holdings only change on import,
-        // so each filter combination is computed once and reused until the next import (or an hour).
+        // so each filter combination is computed once and reused until the next import.
         $cacheKey = 'mutual-funds.transitions.v'.Cache::get(self::TRANSITION_CACHE_VERSION_KEY, 1).'.'
             .md5(json_encode([$olderMonth, $newerMonth, $category, $search, $marketCategory, $schemeCode, $amc, $focus]));
-
-        $rows = Cache::remember($cacheKey, self::TRANSITION_CACHE_TTL_SECONDS, fn (): array => $this
+        $compute = fn (): array => Cache::remember($cacheKey, self::TRANSITION_CACHE_TTL_SECONDS, fn (): array => $this
             ->queryTransitionRows($olderMonth, $newerMonth, $category, $search, $marketCategory, $schemeCode, $amc, $focus)
             ->map(fn (object $row): array => (array) $row)
             ->all());
+
+        // When many visitors arrive on a cold cache, one computes and the rest wait for its result
+        // instead of all running the same heavy query at once.
+        $rows = Cache::get($cacheKey);
+        if (! is_array($rows)) {
+            try {
+                $rows = Cache::lock($cacheKey.'.lock', 120)->block(90, $compute);
+            } catch (LockTimeoutException) {
+                $rows = $compute();
+            }
+        }
 
         return collect($rows)->map(fn (array $row): object => (object) $row);
     }

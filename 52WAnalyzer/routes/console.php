@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\SyncNiftyIndexConstituents;
+use App\Services\BackgroundTasks;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -53,3 +54,23 @@ Schedule::command('insights:fetch-announcements --force')
     ->dailyAt('23:30')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping(30);
+
+// MF Trends compares months of fund holdings, which takes seconds; prepare the default views before the
+// day starts so visitors find them ready (imports also prepare them straight away).
+Schedule::command('mutual-funds:warm-cache')
+    ->dailyAt('06:30')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping(30);
+
+// Lets the app tell whether a server cron is running the schedule (see Admin > System Health).
+Schedule::call(fn () => app(BackgroundTasks::class)->recordHeartbeat())
+    ->everyMinute()
+    ->name('scheduler-heartbeat');
+
+// Queued jobs (research reports and the like) need no separate worker process: the scheduler starts one
+// each minute that stops when the queue is empty. Runs started from a web request work the queue themselves.
+Schedule::command('queue:work --stop-when-empty --max-time=55')
+    ->everyMinute()
+    ->withoutOverlapping(35)
+    ->runInBackground()
+    ->skip(fn (): bool => BackgroundTasks::$runningFromWeb);

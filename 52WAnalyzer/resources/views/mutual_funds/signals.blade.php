@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Fund Flow Signals - InvestingIQ')
+@section('title', 'Fund Flow Tracker - InvestingIQ')
 
 @php
     $rows = $result['rows'] ?? [];
@@ -59,7 +59,7 @@
         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div>
                 <div class="mb-2 inline-flex items-center gap-2 rounded-full border border-indigo-500/20 bg-indigo-500/10 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                    <span aria-hidden="true">🧭</span> Fund Flow Signals
+                    <span aria-hidden="true">🧭</span> Fund Flow Tracker
                 </div>
                 <h1 class="text-2xl font-black tracking-tight text-slate-900 dark:text-white">What fund managers are actually buying and selling</h1>
                 <p class="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
@@ -83,8 +83,13 @@
             Fund flows need at least two months of holdings. Import holdings, then run <code>php artisan mutual-funds:build-flows</code>.
         </div>
     @else
-        <nav class="flex flex-wrap gap-2" aria-label="Fund flow signal views">
+        <nav class="flex flex-wrap gap-2" aria-label="Fund flow tracker views">
             @foreach($views as $key => $label)
+                @if(! $advanced && in_array($key, $advancedViews, true))
+                    <a href="{{ route('pricing.index', ['required_tier' => 'ELITE']) }}" title="Comes with the {{ config('plans.plans.ELITE.name') }} plan"
+                       class="rounded-xl border border-dashed border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-400 hover:border-amber-400 hover:text-amber-700 dark:border-slate-700 dark:text-slate-500">🔒 {{ $label }}</a>
+                    @continue
+                @endif
                 <a href="{{ route('mutual-funds.signals', array_filter(['view' => $key, 'category' => $category, 'passive' => $includePassive ? 1 : null, 'amcs' => $selectedAmcs])) }}"
                    @if($view === $key) aria-current="page" @endif
                    class="rounded-xl px-3.5 py-2 text-xs font-bold transition {{ $view === $key ? 'bg-indigo-600 text-white shadow' : 'border border-slate-200 bg-white text-slate-700 hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200' }}">{{ $label }}</a>
@@ -96,7 +101,7 @@
             <input type="hidden" name="side" value="{{ $side }}">
             <p class="text-sm text-slate-600 dark:text-slate-300">{{ $explanations[$view] }}</p>
 
-            @if(in_array($view, ['basket', 'sectors'], true))
+            @if($advanced && in_array($view, ['basket', 'sectors'], true))
                 <fieldset>
                     <legend class="{{ $labelClass }}">Fund houses ({{ $view === 'sectors' ? 'optional, ' : '' }}up to {{ \App\Services\FundFlows\FundFlowSignals::MAX_BASKET_HOUSES }})</legend>
                     <div class="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
@@ -143,10 +148,14 @@
                     </label>
                 @endif
                 <div class="flex flex-col justify-end gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+                    @unless($advanced)
+                        <span class="text-slate-500 dark:text-slate-400">🔒 Index funds, IPO allotments and fund-house choice: {{ config('plans.plans.ELITE.name') }} plan</span>
+                    @else
                     <label class="flex items-center gap-2"><input type="checkbox" name="passive" value="1" @checked($includePassive) class="rounded"> Include index funds &amp; ETFs</label>
                     @if(in_array($view, ['unusual', 'entries', 'breadth'], true))
                         <label class="flex items-center gap-2"><input type="checkbox" name="listings" value="1" @checked($includeListings) class="rounded"> Include IPO allotments</label>
                     @endif
+                    @endunless
                 </div>
                 <div class="flex items-end">
                     <button type="submit" class="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow hover:bg-indigo-500">Show signals</button>

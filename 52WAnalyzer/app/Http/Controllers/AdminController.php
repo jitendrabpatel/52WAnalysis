@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use App\Models\Payment;
-use Illuminate\Http\Request;
+use App\Models\User;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminController extends Controller
@@ -34,8 +33,8 @@ class AdminController extends Controller
         $expiredUsers = User::where('subscription_status', 'EXPIRED')->count();
 
         // Financial Metrics
-        $totalGrossRevenue = (float)Payment::where('status', 'SUCCESS')->sum('amount');
-        
+        $totalGrossRevenue = (float) Payment::where('status', 'SUCCESS')->sum('amount');
+
         // Compute MRR & ARR from active paid subscribers
         $monthlySubscribers = User::whereIn('role', $paidRoles)
             ->where('subscription_status', 'ACTIVE')
@@ -48,22 +47,12 @@ class AdminController extends Controller
             ->get();
 
         $mrr = 0.0;
+        // Prices come from config/plans.php, the same place the pricing page and checkout read.
         foreach ($monthlySubscribers as $u) {
-            $mrr += match ($u->subscription_tier) {
-                'ELITE' => 4999,
-                'PRO' => 2499,
-                'STARTER' => 999,
-                default => 0,
-            };
+            $mrr += (float) config("plans.plans.{$u->subscription_tier}.monthly", 0);
         }
         foreach ($annualSubscribers as $u) {
-            $annualPrice = match ($u->subscription_tier) {
-                'ELITE' => 39999,
-                'PRO' => 19999,
-                'STARTER' => 7999,
-                default => 0,
-            };
-            $mrr += ($annualPrice / 12);
+            $mrr += (float) config("plans.plans.{$u->subscription_tier}.annual", 0) / 12;
         }
 
         $arr = $mrr * 12;
@@ -107,8 +96,8 @@ class AdminController extends Controller
         if ($search !== '') {
             $usersQuery->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
             });
         }
 
@@ -161,11 +150,11 @@ class AdminController extends Controller
         $user->subscription_status = $validated['subscription_status'];
         $user->billing_cycle = $validated['billing_cycle'];
 
-        if (!empty($validated['extend_days'])) {
-            $baseDate = ($user->subscription_ends_at && $user->subscription_ends_at->isFuture()) 
-                ? $user->subscription_ends_at 
+        if (! empty($validated['extend_days'])) {
+            $baseDate = ($user->subscription_ends_at && $user->subscription_ends_at->isFuture())
+                ? $user->subscription_ends_at
                 : Carbon::now();
-            $user->subscription_ends_at = $baseDate->copy()->addDays((int)$validated['extend_days']);
+            $user->subscription_ends_at = $baseDate->copy()->addDays((int) $validated['extend_days']);
         }
 
         $user->save();
@@ -182,7 +171,7 @@ class AdminController extends Controller
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="algodhara_transactions_' . date('Y-m-d') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="algodhara_transactions_'.date('Y-m-d').'.csv"',
         ];
 
         return response()->stream(function () use ($payments) {

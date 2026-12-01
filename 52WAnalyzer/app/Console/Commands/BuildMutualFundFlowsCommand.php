@@ -9,7 +9,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('mutual-funds:build-flows')]
-#[Description('Work out what every scheme bought and sold each month, for the Fund Flow Signals page')]
+#[Description('Work out what every scheme bought and sold each month, for the Fund Flow Tracker page')]
 class BuildMutualFundFlowsCommand extends Command
 {
     public function handle(FundFlowBuilder $builder): int

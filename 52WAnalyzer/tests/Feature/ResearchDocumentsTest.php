@@ -43,6 +43,7 @@ class ResearchDocumentsTest extends TestCase
         $this->fakeSources();
         $client = User::factory()->subscribed('PRO')->create();
 
+        $this->actingAs($client)->post(route('research.open', 'ACMEPHARM'));
         // Generating starts the reading (the queue runs straight away in tests) and regenerates the report.
         $this->actingAs($client)->post(route('research.generate', 'ACMEPHARM'))
             ->assertRedirect(route('research.show', 'ACMEPHARM'))
@@ -76,9 +77,13 @@ class ResearchDocumentsTest extends TestCase
             ->assertSee('AI knowledge')
             ->assertSee('New fermentation block')
             ->assertSee('Risk matrix')
-            ->assertSee('Valuation view: FAIRLY VALUED')
             ->assertSee('Acme Pharma is a steadily compounding API maker')
-            ->assertDontSee('Quality at a fair price.');
+            ->assertDontSee('Quality at a fair price.')
+            // Analytics mode (not SEBI-registered): the valuation call is an opinion, hidden from clients.
+            ->assertDontSee('Valuation view: FAIRLY VALUED');
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('research.show', 'ACMEPHARM'))
+            ->assertSee('Valuation view: FAIRLY VALUED')
+            ->assertSee('Hidden from users (opinion)');
         // Base case: 260 cr x 12% = 31.2 cr profit over 8 cr shares (30 cr / 3.75 EPS) = 3.90 EPS x 22 = 86.
         $this->assertEquals(86, collect(DB::table('research_analyses')->value('payload') ? json_decode(DB::table('research_analyses')->value('payload'), true)['outlook']['scenarios'] : [])->firstWhere('case', 'Base')['value']);
 

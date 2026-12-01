@@ -118,8 +118,8 @@
                 <!-- Elite Card -->
                 <div class="p-4 rounded-xl border border-purple-500/20 bg-purple-500/5">
                     <div class="flex items-center justify-between text-xs mb-1">
-                        <span class="font-bold text-purple-700 dark:text-purple-400">👑 Elite Algo</span>
-                        <span class="text-[10px] font-mono text-slate-500">₹4,999/mo</span>
+                        <span class="font-bold text-purple-700 dark:text-purple-400">👑 {{ config('plans.plans.ELITE.name') }}</span>
+                        <span class="text-[10px] font-mono text-slate-500">₹{{ number_format(config('plans.plans.ELITE.monthly')) }}/mo</span>
                     </div>
                     <div class="text-2xl font-black font-mono text-purple-900 dark:text-purple-300">
                         {{ $tierCounts['ELITE'] }}
@@ -130,8 +130,8 @@
                 <!-- Pro Card -->
                 <div class="p-4 rounded-xl border border-indigo-500/20 bg-indigo-500/5">
                     <div class="flex items-center justify-between text-xs mb-1">
-                        <span class="font-bold text-indigo-700 dark:text-indigo-400">⭐ Pro Swing</span>
-                        <span class="text-[10px] font-mono text-slate-500">₹2,499/mo</span>
+                        <span class="font-bold text-indigo-700 dark:text-indigo-400">⭐ {{ config('plans.plans.PRO.name') }}</span>
+                        <span class="text-[10px] font-mono text-slate-500">₹{{ number_format(config('plans.plans.PRO.monthly')) }}/mo</span>
                     </div>
                     <div class="text-2xl font-black font-mono text-indigo-900 dark:text-indigo-300">
                         {{ $tierCounts['PRO'] }}
@@ -142,8 +142,8 @@
                 <!-- Starter Card -->
                 <div class="p-4 rounded-xl border border-teal-500/20 bg-teal-500/5">
                     <div class="flex items-center justify-between text-xs mb-1">
-                        <span class="font-bold text-teal-700 dark:text-teal-400">🚀 Starter</span>
-                        <span class="text-[10px] font-mono text-slate-500">₹999/mo</span>
+                        <span class="font-bold text-teal-700 dark:text-teal-400">🚀 {{ config('plans.plans.STARTER.name') }}</span>
+                        <span class="text-[10px] font-mono text-slate-500">₹{{ number_format(config('plans.plans.STARTER.monthly')) }}/mo</span>
                     </div>
                     <div class="text-2xl font-black font-mono text-teal-900 dark:text-teal-300">
                         {{ $tierCounts['STARTER'] }}
@@ -408,9 +408,9 @@
                     <div>
                         <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Subscription Tier</label>
                         <select name="subscription_tier" id="modal-tier" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white">
-                            <option value="ELITE">ELITE (₹4,999)</option>
-                            <option value="PRO">PRO (₹2,499)</option>
-                            <option value="STARTER">STARTER (₹999)</option>
+                            @foreach(['ELITE', 'PRO', 'STARTER'] as $tierKey)
+                                <option value="{{ $tierKey }}">{{ config("plans.plans.{$tierKey}.name") }} (₹{{ number_format(config("plans.plans.{$tierKey}.monthly")) }})</option>
+                            @endforeach
                             <option value="FREE">FREE / TRIAL</option>
                         </select>
                     </div>

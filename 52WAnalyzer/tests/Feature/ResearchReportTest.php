@@ -48,6 +48,8 @@ class ResearchReportTest extends TestCase
         $this->stock();
         $client = User::factory()->subscribed('PRO')->create();
 
+        // Opening the report uses one of the plan's monthly company reports.
+        $this->actingAs($client)->post(route('research.open', 'ACMEPHARM'))->assertRedirect(route('research.show', 'ACMEPHARM'));
         $this->actingAs($client)->post(route('research.generate', 'ACMEPHARM'))->assertRedirect(route('research.show', 'ACMEPHARM'));
         $this->assertSame(1, DB::table('research_reports')->count());
 
@@ -56,8 +58,9 @@ class ResearchReportTest extends TestCase
             ->assertSee('Financial Analysis')
             ->assertSee('Forensic Accounting &amp; Red Flags', false)
             ->assertSee('Equity dilution')
-            ->assertSee('Technical verdict')
+            ->assertSee('Technical trend')
             ->assertSee('Scenario Analysis')
+            ->assertSee('not registered with SEBI as a Research Analyst')
             ->assertSee('Annual Report 2025')
             ->assertSee('Awaiting Disclosure')
             ->assertDontSee('Admin only')
@@ -81,7 +84,7 @@ class ResearchReportTest extends TestCase
 
         $this->actingAs($admin)->get(route('research.show', 'ACMEPHARM'))
             ->assertOk()
-            ->assertSee('Admin view.')
+            ->assertSee('Internal view.')
             ->assertSee('Rating (admin)')
             ->assertSee('Would I allocate capital today?')
             ->assertSee('Suggested entry range');
@@ -94,7 +97,8 @@ class ResearchReportTest extends TestCase
     {
         $this->stock();
 
-        $this->actingAs(User::factory()->subscribed('STARTER')->create())->get(route('research.show', 'ACMEPHARM'))->assertRedirect();
+        // Every paid plan includes company reports; a free account does not.
+        $this->actingAs(User::factory()->create())->get(route('research.show', 'ACMEPHARM'))->assertRedirect();
         $this->get(route('research.show', 'ACMEPHARM'))->assertRedirect();
     }
 

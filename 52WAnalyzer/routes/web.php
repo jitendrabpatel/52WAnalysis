@@ -1,11 +1,14 @@
 <?php
 
+use App\Http\Controllers\AdminComplianceController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminSupportController;
+use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BrokerConnectionController;
+use App\Http\Controllers\ClientOnboardingController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CreditController;
 use App\Http\Controllers\DashboardController;
@@ -28,6 +31,7 @@ use App\Http\Controllers\ReEmergenceController;
 use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\ResearchReportController;
 use App\Http\Controllers\RiskCalculatorController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SimulationLabController;
 use App\Http\Controllers\StrategySimulationController;
 use App\Http\Controllers\TermsController;
@@ -86,9 +90,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings/display/theme', [DisplaySettingsController::class, 'theme'])->middleware('throttle:30,1')->name('settings.display.theme');
 
     Route::get('/mutual-funds', [MutualFundController::class, 'index'])->middleware('feature:mutual_funds')->name('mutual-funds.index');
-    Route::get('/mutual-funds/signals', [FundFlowSignalController::class, 'index'])->middleware('feature:mutual_funds')->name('mutual-funds.signals');
-    Route::get('/mutual-funds/signals/schemes', [FundFlowSignalController::class, 'schemes'])->middleware(['feature:mutual_funds', 'throttle:120,1'])->name('mutual-funds.signals.schemes');
-    Route::get('/mutual-funds/signals/sector', [FundFlowSignalController::class, 'sectorStocks'])->middleware(['feature:mutual_funds', 'throttle:120,1'])->name('mutual-funds.signals.sector');
+    Route::get('/mutual-funds/signals', [FundFlowSignalController::class, 'index'])->middleware('feature:fund_flow_signals')->name('mutual-funds.signals');
+    Route::get('/mutual-funds/signals/schemes', [FundFlowSignalController::class, 'schemes'])->middleware(['feature:fund_flow_signals', 'throttle:120,1'])->name('mutual-funds.signals.schemes');
+    Route::get('/mutual-funds/signals/sector', [FundFlowSignalController::class, 'sectorStocks'])->middleware(['feature:fund_flow_signals_advanced', 'throttle:120,1'])->name('mutual-funds.signals.sector');
     Route::get('/mutual-funds/stock-activity', [MutualFundController::class, 'stockActivity'])->middleware(['feature:mutual_funds', 'throttle:120,1'])->name('mutual-funds.stock-activity');
 
     Route::prefix('portfolio')->name('portfolio.')->middleware('feature:portfolio')->group(function () {
@@ -113,9 +117,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/stocks/{stock:symbol}/insights/refresh', [PortfolioInsightController::class, 'refreshStock'])->middleware('throttle:10,1')->name('insights.stock.refresh');
     });
 
-    // Institutional-style research reports (ratings and target prices are shown to the admin only).
-    Route::middleware('feature:research_reports')->group(function () {
+    // Company analysis reports: a monthly allowance per plan (config/plans.php); ratings and targets follow config/compliance.php.
+    Route::middleware(['feature:research_reports', 'research.client'])->group(function () {
         Route::get('/stocks/{stock:symbol}/research', [ResearchReportController::class, 'show'])->name('research.show');
+        Route::post('/stocks/{stock:symbol}/research/open', [ResearchReportController::class, 'open'])->middleware('throttle:20,1')->name('research.open');
         Route::post('/stocks/{stock:symbol}/research', [ResearchReportController::class, 'generate'])->middleware('throttle:6,1')->name('research.generate');
         Route::get('/stocks/{stock:symbol}/research/download', [ResearchReportController::class, 'download'])->middleware('throttle:20,1')->name('research.download');
         Route::get('/stocks/{stock:symbol}/research/status', [ResearchReportController::class, 'status'])->middleware('throttle:60,1')->name('research.status');
@@ -150,6 +155,12 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
     Route::post('/users/{user}/update-tier', [AdminController::class, 'updateUserTier'])->name('admin.users.update-tier');
     Route::get('/export-transactions', [AdminController::class, 'exportTransactionsCsv'])->name('admin.export-transactions');
 
+    Route::get('/compliance', [AdminComplianceController::class, 'index'])->name('admin.compliance.index');
+    Route::put('/compliance/holdings', [AdminComplianceController::class, 'updateHoldings'])->name('admin.compliance.holdings');
+    Route::get('/compliance/log.csv', [AdminComplianceController::class, 'exportLog'])->name('admin.compliance.export');
+    Route::get('/system', [AdminSystemController::class, 'index'])->name('admin.system.index');
+    Route::post('/system/warm-mutual-funds', [AdminSystemController::class, 'warmMutualFunds'])->middleware('throttle:6,1')->name('admin.system.warm-mutual-funds');
+    Route::post('/system/retry-failed-jobs', [AdminSystemController::class, 'retryFailedJobs'])->middleware('throttle:6,1')->name('admin.system.retry-failed-jobs');
     Route::get('/support', [AdminSupportController::class, 'index'])->name('admin.support.index');
     Route::put('/support/settings', [AdminSupportController::class, 'settings'])->name('admin.support.settings');
     Route::get('/support/{ticket}', [AdminSupportController::class, 'show'])->name('admin.support.show');
@@ -162,12 +173,21 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
 // Public home page (plans for visitors; signed-in users are sent to their dashboard)
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
+// Site-wide search: every module's data for a stock, sector, fund or page, as the user's plan allows.
+Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:60,1')->name('search');
+
 // Terms of use: shown at the start of every visit; each decision is logged.
 Route::get('/terms', [TermsController::class, 'show'])->name('terms.show');
 Route::post('/terms/accept', [TermsController::class, 'accept'])->middleware('throttle:30,1')->name('terms.accept');
 Route::post('/terms/decline', [TermsController::class, 'decline'])->middleware('throttle:30,1')->name('terms.decline');
 
 // Contact Us: complaints, data errors, suggestions and feedback, followed by reference number.
+// Registered (SEBI Research Analyst) mode: client KYC and acceptance of the client terms.
+Route::middleware('auth')->group(function () {
+    Route::get('/client-onboarding', [ClientOnboardingController::class, 'show'])->name('client-onboarding.show');
+    Route::post('/client-onboarding', [ClientOnboardingController::class, 'store'])->middleware('throttle:10,1')->name('client-onboarding.store');
+});
+
 Route::get('/contact', [ContactController::class, 'create'])->name('contact.create');
 Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:5,10')->name('contact.store');
 Route::get('/contact/track', [ContactController::class, 'track'])->name('contact.track');
@@ -194,7 +214,7 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('date-matrix')->middleware('feature:date_matrix')->group(function () {
         Route::get('/', [DateMatrixController::class, 'index'])->name('date-matrix.index');
-        Route::get('/export', [DateMatrixController::class, 'exportCsv'])->name('date-matrix.export');
+        Route::get('/export', [DateMatrixController::class, 'exportCsv'])->middleware('check.tier:admin')->name('date-matrix.export');
     });
 
     Route::prefix('trade-journal')->middleware('feature:trade_journal')->group(function () {
@@ -207,7 +227,7 @@ Route::middleware('auth')->group(function () {
     // Re-Emergence (Tab 5 accessible to Starter; Tab 10/15 & CSV export guarded in controller)
     Route::prefix('re-emergence')->middleware('feature:re_emergence')->group(function () {
         Route::get('/', [ReEmergenceController::class, 'index'])->name('re-emergence.index');
-        Route::get('/export', [ReEmergenceController::class, 'exportCsv'])->name('re-emergence.export');
+        Route::get('/export', [ReEmergenceController::class, 'exportCsv'])->middleware('check.tier:admin')->name('re-emergence.export');
     });
 
     // Simulation Lab: pay-per-run backtesting funded by credits.
@@ -227,14 +247,16 @@ Route::middleware('auth')->group(function () {
 
 // Research and data facilities. Who may use each one is managed in Admin > Feature Access.
 Route::middleware('auth')->group(function () {
-    Route::prefix('trading-engine')->middleware('feature:trading_engine')->group(function () {
+    Route::prefix('trading-engine')->middleware(['feature:trading_engine', 'research.client'])->group(function () {
         Route::get('/candidates', [TradingEngineController::class, 'candidates'])->name('trading-engine.candidates');
         Route::get('/avoid', [TradingEngineController::class, 'avoidList'])->name('trading-engine.avoid');
         Route::get('/patterns', [TradingEngineController::class, 'patterns'])->name('trading-engine.patterns');
     });
 
-    Route::prefix('archives')->middleware('feature:archives')->group(function () {
+    // Raw date-wise data files are for the admin only; no plan or Feature Access setting opens them.
+    Route::prefix('archives')->middleware('check.tier:admin')->group(function () {
         Route::get('/', [ArchiveController::class, 'index'])->name('archives.index');
+        Route::get('/bulk-download', [ArchiveController::class, 'bulkDownload'])->middleware('throttle:10,1')->name('archives.bulk-download');
         Route::get('/{date}/raw/{type}', [ArchiveController::class, 'viewFile'])->name('archives.raw');
         Route::get('/{date}/download/{type}', [ArchiveController::class, 'downloadFile'])
             ->where([

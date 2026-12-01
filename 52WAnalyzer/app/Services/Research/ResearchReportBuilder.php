@@ -66,6 +66,8 @@ class ResearchReportBuilder
 
         return [
             'version' => 1,
+            // Opinion blocks carry an 'opinion' flag from this version on (see ResearchReports::visibleTo).
+            'compliance_version' => ResearchReports::COMPLIANCE_VERSION,
             'generated_at' => now()->toIso8601String(),
             'stock' => [
                 'id' => $stock->id,
@@ -265,18 +267,18 @@ class ResearchReportBuilder
             $drivers !== [] ? ['type' => 'table', 'ai' => true, 'headers' => ['Growth driver', 'Description', 'Impact', 'Probability', 'Timeline'], 'rows' => array_map(fn ($d) => [$this->text($d['driver']), $this->text($d['description'] ?? null), strtoupper($this->text($d['impact'] ?? null)), $this->text($d['probability'] ?? null), $this->text($d['timeline'] ?? null)], $drivers)] : null,
             $this->text($o['growth_assessment'] ?? null) !== '' ? ['type' => 'paragraph', 'ai' => true, 'text' => 'Assessment: '.$this->text($o['growth_assessment'])] : null,
         ]));
-        $add[15] = isset($mg['valuation']['verdict']) ? [['type' => 'callout', 'ai' => true, 'tone' => 'neutral', 'title' => 'Valuation view: '.strtoupper((string) $mg['valuation']['verdict']), 'text' => $this->text($mg['valuation']['why'] ?? null)]] : [];
+        $add[15] = isset($mg['valuation']['verdict']) ? [['type' => 'callout', 'ai' => true, 'opinion' => true, 'tone' => 'neutral', 'title' => 'Valuation view: '.strtoupper((string) $mg['valuation']['verdict']), 'text' => $this->text($mg['valuation']['why'] ?? null)]] : [];
         $cases = array_values(array_filter((array) ($o['scenarios'] ?? []), fn ($x) => is_array($x) && isset($x['case'])));
         $add[17] = $cases === [] ? [] : [
-            ['type' => 'heading', 'ai' => true, 'text' => "Analyst's scenarios (next financial year)"],
-            ['type' => 'table', 'ai' => true, 'headers' => ['Case', 'Probability', 'Revenue (₹ cr)', 'Net margin', 'EPS', 'Valuation', 'Value / share', 'vs today'], 'rows' => array_map(fn ($x) => [
+            ['type' => 'heading', 'ai' => true, 'opinion' => true, 'text' => "Analyst's scenarios (next financial year)"],
+            ['type' => 'table', 'ai' => true, 'opinion' => true, 'headers' => ['Case', 'Probability', 'Revenue (₹ cr)', 'Net margin', 'EPS', 'Valuation', 'Value / share', 'vs today'], 'rows' => array_map(fn ($x) => [
                 $x['case'], $x['probability'].'%', $this->num($x['revenue_cr']), $this->pct($x['pat_margin_pct']), $x['eps'] !== null ? $this->rupee($x['eps']) : '—',
                 $this->times($x['multiple']).' '.($x['method'] === 'PB' ? 'book' : 'earnings').(($x['multiple_capped'] ?? false) ? ' (capped)' : ''), $x['value'] !== null ? $this->rupee($x['value']) : '—', $this->pct($x['upside_pct']),
             ], $cases)],
-            ['type' => 'bullets', 'ai' => true, 'items' => array_values(array_filter(array_map(fn ($x) => $x['rationale'] !== '' ? $x['case'].': '.$x['rationale'] : null, $cases)))],
-            ['type' => 'paragraph', 'text' => 'The analyst chose the revenue, margin and multiple; EPS and value per share are calculated from the actual share count. Multiples are kept within sensible bounds (P/E 5-60x, P/B 0.3-8x); "capped" marks where the analyst asked for more. The mechanical model above is a cross-check.'],
+            ['type' => 'bullets', 'ai' => true, 'opinion' => true, 'items' => array_values(array_filter(array_map(fn ($x) => $x['rationale'] !== '' ? $x['case'].': '.$x['rationale'] : null, $cases)))],
+            ['type' => 'paragraph', 'opinion' => true, 'text' => 'The analyst chose the revenue, margin and multiple; EPS and value per share are calculated from the actual share count. Multiples are kept within sensible bounds (P/E 5-60x, P/B 0.3-8x); "capped" marks where the analyst asked for more. The mechanical model above is a cross-check.'],
         ];
-        $add[18] = $this->text($v['variant_perception'] ?? null) !== '' && $c['narrative']['written_by'] !== 'AI analyst' ? [['type' => 'paragraph', 'ai' => true, 'text' => $this->text($v['variant_perception'])]] : [];
+        $add[18] = $this->text($v['variant_perception'] ?? null) !== '' && $c['narrative']['written_by'] !== 'AI analyst' ? [['type' => 'paragraph', 'ai' => true, 'opinion' => true, 'text' => $this->text($v['variant_perception'])]] : [];
         $risks = array_values(array_filter((array) ($o['risks'] ?? []), fn ($r) => is_array($r) && $this->text($r['risk'] ?? null) !== ''));
         $add[19] = $risks === [] ? [] : [
             ['type' => 'heading', 'ai' => true, 'text' => 'Risk matrix'],
@@ -284,10 +286,10 @@ class ResearchReportBuilder
         ];
         $wealth = (array) ($v['wealth_creation'] ?? []);
         $add[20] = array_values(array_filter([
-            $this->text($v['final_view'] ?? null) !== '' ? ['type' => 'paragraph', 'ai' => true, 'text' => $this->text($v['final_view'])] : null,
+            $this->text($v['final_view'] ?? null) !== '' ? ['type' => 'paragraph', 'ai' => true, 'opinion' => true, 'text' => $this->text($v['final_view'])] : null,
             $this->list($v['key_triggers'] ?? []) !== [] || $this->list($v['key_risks'] ?? []) !== [] ? ['type' => 'columns', 'ai' => true, 'columns' => [['title' => 'Key triggers', 'tone' => 'positive', 'items' => $this->list($v['key_triggers'] ?? [])], ['title' => 'Key risks', 'tone' => 'negative', 'items' => $this->list($v['key_risks'] ?? [])]]] : null,
-            isset($wealth['multibagger_pct']) ? ['type' => 'metrics', 'ai' => true, 'items' => [['10-year: chance of a multibagger (2x+)', ((int) $wealth['multibagger_pct']).'%'], ['Chance of 5x', ((int) ($wealth['five_x_pct'] ?? 0)).'%'], ['Chance of 10x', ((int) ($wealth['ten_x_pct'] ?? 0)).'%']]] : null,
-            $this->list($wealth['assumptions'] ?? []) !== [] ? ['type' => 'bullets', 'ai' => true, 'items' => $this->list($wealth['assumptions'])] : null,
+            isset($wealth['multibagger_pct']) ? ['type' => 'metrics', 'ai' => true, 'opinion' => true, 'items' => [['10-year: chance of a multibagger (2x+)', ((int) $wealth['multibagger_pct']).'%'], ['Chance of 5x', ((int) ($wealth['five_x_pct'] ?? 0)).'%'], ['Chance of 10x', ((int) ($wealth['ten_x_pct'] ?? 0)).'%']]] : null,
+            $this->list($wealth['assumptions'] ?? []) !== [] ? ['type' => 'bullets', 'ai' => true, 'opinion' => true, 'items' => $this->list($wealth['assumptions'])] : null,
             isset($v['allocation_answer']['answer']) ? ['type' => 'callout', 'ai' => true, 'admin' => true, 'tone' => strtoupper((string) $v['allocation_answer']['answer']) === 'YES' ? 'positive' : 'neutral', 'title' => "Analyst's answer: would I allocate capital today? ".strtoupper((string) $v['allocation_answer']['answer']), 'text' => $this->text($v['allocation_answer']['why'] ?? null)] : null,
         ]));
 
@@ -564,7 +566,7 @@ class ResearchReportBuilder
         $points += $t['sma50'] && $t['sma200'] && $t['sma50'] > $t['sma200'] ? 1 : 0;
         $points += $t['rsi'] !== null && $t['rsi'] >= 50 && $t['rsi'] <= 72 ? 1 : 0;
         $points += $t['adx'] !== null && $t['adx'] >= 25 && $t['sma50'] && $last > $t['sma50'] ? 1 : 0;
-        $t['verdict'] = $points >= 4 ? 'Bullish' : ($points >= 2 ? 'Neutral' : 'Bearish');
+        $t['verdict'] = $points >= 4 ? 'Uptrend' : ($points >= 2 ? 'Mixed' : 'Downtrend');
         $t['points'] = $points;
 
         return $t;
@@ -896,8 +898,8 @@ class ResearchReportBuilder
         $blocks = [];
         $blocks[] = ['type' => 'paragraph', 'text' => $n['summary']];
         if ($n['thesis'] !== []) {
-            $blocks[] = ['type' => 'heading', 'text' => 'Investment thesis'];
-            $blocks[] = ['type' => 'bullets', 'items' => $n['thesis']];
+            $blocks[] = ['type' => 'heading', 'opinion' => true, 'text' => 'Investment thesis'];
+            $blocks[] = ['type' => 'bullets', 'opinion' => true, 'items' => $n['thesis']];
         }
         if (($f['pros'] ?? []) !== [] || ($f['cons'] ?? []) !== []) {
             $blocks[] = ['type' => 'columns', 'columns' => [
@@ -1292,7 +1294,7 @@ class ResearchReportBuilder
                 ['Support', $t['levels']['support'] === [] ? '—' : implode(' / ', array_map(fn ($v) => $this->rupee($v), $t['levels']['support']))],
                 ['Resistance', $t['levels']['resistance'] === [] ? 'At highs' : implode(' / ', array_map(fn ($v) => $this->rupee($v), $t['levels']['resistance']))],
             ]],
-            ['type' => 'callout', 'tone' => $t['verdict'] === 'Bullish' ? 'positive' : ($t['verdict'] === 'Bearish' ? 'negative' : 'neutral'), 'title' => 'Technical verdict: '.$t['verdict'], 'text' => "{$t['points']} of 5 trend tests met (above 50-day average, above 200-day average, 50-day above 200-day, RSI between 50 and 72, ADX above 25 in an uptrend). Based on {$t['sessions']} sessions."],
+            ['type' => 'callout', 'tone' => $t['verdict'] === 'Uptrend' ? 'positive' : ($t['verdict'] === 'Downtrend' ? 'negative' : 'neutral'), 'title' => 'Technical trend: '.$t['verdict'], 'text' => "{$t['points']} of 5 trend tests met (above 50-day average, above 200-day average, 50-day above 200-day, RSI between 50 and 72, ADX above 25 in an uptrend). Based on {$t['sessions']} sessions."],
         ]);
     }
 
@@ -1309,7 +1311,7 @@ class ResearchReportBuilder
 
         return $this->section(17, 'Scenario Analysis', [
             ['type' => 'paragraph', 'text' => sprintf('Two-year illustration from trailing EPS of %s. Base growth uses the three-year profit growth of %s (capped at 30%%). The base-case P/E of %s starts from the peer median (%s), is never below what growth justifies or 80%% of that median, and never above today\'s %s; it is 30%% lower in the bear case and 15%% higher in the bull case.', $this->rupee($sc['eps_ttm']), $this->pct($sc['history_growth']), $this->times($sc['cases']['Base']['pe']), $sc['peer_pe'] !== null ? $this->times($sc['peer_pe']) : 'no peers: today\'s P/E', $this->times($c['m']['pe']))],
-            ['type' => 'table', 'headers' => ['Case', 'Earnings growth', 'P/E', 'EPS in 2 years', 'Value', 'vs today', 'Probability'], 'rows' => $rows],
+            ['type' => 'table', 'opinion' => true, 'headers' => ['Case', 'Earnings growth', 'P/E', 'EPS in 2 years', 'Value', 'vs today', 'Probability'], 'rows' => $rows],
             ['type' => 'metrics', 'admin' => true, 'items' => [['Probability-weighted value (admin only)', $this->rupee($sc['weighted_value']).' ('.$this->pct($sc['weighted_upside_pct']).')']]],
             ['type' => 'paragraph', 'text' => 'These are model illustrations from stated assumptions, not forecasts.'],
         ]);
@@ -1403,7 +1405,7 @@ class ResearchReportBuilder
         }
         $blocks[] = ['type' => 'paragraph', 'text' => 'For information only. This report shows published data, calculations and model illustrations; it is not investment advice. Consult a SEBI-registered adviser before investing.'];
 
-        return $this->section(20, 'Final Investment Verdict', $blocks);
+        return $this->section(20, 'Conclusion', $blocks);
     }
 
     private function valueChain(array $c): array

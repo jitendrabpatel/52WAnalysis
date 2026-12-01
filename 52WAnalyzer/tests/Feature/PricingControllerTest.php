@@ -9,32 +9,25 @@ class PricingControllerTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_plan_comparison_includes_new_investment_tools_and_tiered_archive_controls(): void
+    public function test_plan_comparison_follows_config_and_splits_fund_tools_across_plans(): void
     {
-        $response = $this->get(route('pricing.index'));
-
-        $response->assertOk()
+        $this->get(route('pricing.index'))
+            ->assertOk()
             ->assertViewHas('plans', function (array $plans): bool {
-                $commonFacilities = [
-                    'Mutual Fund Holdings & Trend Analyzer',
-                    'Stock & Mutual Fund Portfolio Manager (manual/CSV)',
-                    'Personal Watchlists (10 lists, up to 100 stocks each)',
-                ];
+                $reports = 'Company analysis reports (financials, forensic checks, annual reports and calls)';
+                $fundBasics = 'Fund Flow Tracker: unusual activity, new entries & exits, sector shifts';
+                $fundAdvanced = 'Fund Flow Tracker: fund-house baskets, accumulation streaks, ownership breadth, sector drill-downs';
 
-                foreach (['STARTER', 'PRO', 'ELITE'] as $tier) {
-                    foreach ($commonFacilities as $facility) {
-                        if ($plans[$tier]['features'][$facility] !== true) {
-                            return false;
-                        }
-                    }
-                }
-
-                return $plans['STARTER']['features']['Historical 52W & Volume JSON Downloads'] === false
-                    && $plans['PRO']['features']['Historical 52W & Volume JSON Downloads'] === true
-                    && $plans['ELITE']['features']['Historical 52W & Volume JSON Downloads'] === true
-                    && $plans['STARTER']['features']['Cumulative Intraday 52W & Volume Updates'] === false
-                    && $plans['PRO']['features']['Cumulative Intraday 52W & Volume Updates'] === false
-                    && $plans['ELITE']['features']['Cumulative Intraday 52W & Volume Updates'] === true;
+                return [$plans['STARTER']['monthly_price'], $plans['PRO']['monthly_price'], $plans['ELITE']['monthly_price']] === [500, 1000, 2000]
+                    && $plans['STARTER']['features']["{$reports}: 5 a month"] === true
+                    && $plans['PRO']['features']["{$reports}: 10 a month"] === true
+                    && $plans['ELITE']['features']["{$reports}: 30 a month"] === true
+                    && $plans['STARTER']['features'][$fundBasics] === false
+                    && $plans['PRO']['features'][$fundBasics] === true
+                    && $plans['PRO']['features'][$fundAdvanced] === false
+                    && $plans['ELITE']['features'][$fundAdvanced] === true
+                    // Raw data downloads are in no plan, and trade setups are not sold without SEBI registration.
+                    && collect($plans)->flatMap(fn (array $plan) => array_keys($plan['features']))->filter(fn (string $label) => str_contains(strtolower($label), 'download') || str_contains($label, 'Trade Candidates'))->isEmpty();
             });
     }
 }

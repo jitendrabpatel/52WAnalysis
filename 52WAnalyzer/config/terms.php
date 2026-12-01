@@ -13,15 +13,24 @@
 |
 */
 
+// Registered (SEBI Research Analyst) mode states the registration instead of denying it; see config/compliance.php.
+$registered = env('COMPLIANCE_MODE', 'analytics') === 'registered' && filled(env('RA_REGISTRATION_NUMBER'));
+$registration = $registered
+    ? 'Research recommendations on InvestingIQ are provided by '.env('RA_NAME').', a SEBI Registered Research Analyst (Reg. No. '.env('RA_REGISTRATION_NUMBER').'). Registration granted by SEBI, enlistment with RAASB and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.'
+    : 'InvestingIQ is not registered with SEBI as an Investment Adviser or Research Analyst. Consult a SEBI-registered adviser before making investment decisions.';
+
 return [
-    'version' => '2026-11-29',
+    // A different version in each mode, so everyone accepts the terms again when the mode changes.
+    'version' => $registered ? '2026-11-29-ra' : '2026-11-29',
 
     'effective_date' => '29 November 2026',
 
     // The short version in the pop-up.
     'summary' => [
-        'InvestingIQ provides market data, analytics and AI-generated summaries for information and education only. It is not investment advice, a research recommendation or an offer to buy or sell any security.',
-        'InvestingIQ is not registered with SEBI as an Investment Adviser or Research Analyst. Consult a SEBI-registered adviser before making investment decisions.',
+        $registered
+            ? 'InvestingIQ provides market data, analytics and AI-generated summaries. Research recommendations are given only to onboarded clients, with the disclosures SEBI requires; everything else is for information and education.'
+            : 'InvestingIQ provides market data, analytics and AI-generated summaries for information and education only. It is not investment advice, a research recommendation or an offer to buy or sell any security.',
+        $registration,
         'Much of the content is produced automatically by software and artificial intelligence from third-party sources. It can be incomplete, delayed, out of date or simply wrong. Always verify important figures with the original filing or exchange data.',
         'Investing in securities involves risk, including the loss of capital. Past performance, back-tests and model scenarios do not guarantee future results.',
         'You are solely responsible for your investment decisions. InvestingIQ and its team are not liable for any loss arising from use of the portal.',
@@ -72,5 +81,7 @@ return [
     ],
 
     // One line used in the footer of every page.
-    'footer' => 'For information and education only; not investment advice. InvestingIQ is not a SEBI-registered Investment Adviser or Research Analyst. Data and AI-generated content may be delayed, incomplete or incorrect: verify with original sources. Investments in securities markets are subject to market risks; read all related documents carefully and consult a SEBI-registered adviser before investing.',
+    'footer' => $registered
+        ? 'Research by '.env('RA_NAME').', SEBI Registered Research Analyst, Reg. No. '.env('RA_REGISTRATION_NUMBER').(env('RA_BSE_ENLISTMENT_NUMBER') ? ', BSE Enlistment No. '.env('RA_BSE_ENLISTMENT_NUMBER') : '').'. Registration granted by SEBI, enlistment with RAASB and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors. Data and AI-generated content may be delayed, incomplete or incorrect. Investment in securities market are subject to market risks. Read all the related documents carefully before investing.'
+        : 'For information and education only; not investment advice. InvestingIQ is not a SEBI-registered Investment Adviser or Research Analyst. Data and AI-generated content may be delayed, incomplete or incorrect: verify with original sources. Investments in securities markets are subject to market risks; read all related documents carefully and consult a SEBI-registered adviser before investing.',
 ];
