@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Billing\SubscriptionBilling;
 use App\Services\Compliance;
 use App\Services\FeatureAccess;
+use App\Services\Payments\PaymentGateway;
+use App\Services\Payments\RazorpaySettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -76,18 +79,23 @@ class PricingController extends Controller
             return redirect()->guest(route('register'))->with('info', 'Please create your free account before completing checkout.');
         }
 
-        $tier = strtoupper($request->get('tier', 'PRO'));
-        $billingCycle = strtoupper($request->get('billing', 'MONTHLY'));
+        $tier = strtoupper((string) $request->get('tier', 'PRO'));
+        $tier = array_key_exists($tier, config('plans.plans')) ? $tier : 'PRO';
+        $billingCycle = strtoupper((string) $request->get('billing', 'MONTHLY')) === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY';
 
-        $priceMatrix = collect(config('plans.plans'))
-            ->map(fn (array $plan): array => ['MONTHLY' => $plan['monthly'], 'ANNUAL' => $plan['annual'], 'name' => $plan['name']])
-            ->all();
+        // The same figures the server charges (in paise), so the page and the payment always agree.
+        $billing = app(SubscriptionBilling::class);
+        $quote = $billing->quote($tier, $billingCycle);
+        $planData = ['name' => config("plans.plans.{$tier}.name")];
+        $amount = $quote['base_paise'] / 100;
+        $gstAmount = $quote['gst_paise'] / 100;
+        $totalAmount = $quote['total_paise'] / 100;
+        $periodEnd = $billing->periodEndFor($user, $tier, $billingCycle);
+        $renewing = $user->subscription_tier === $tier && $user->subscription_ends_at?->isFuture();
+        $switching = ! $renewing && $user->subscription_tier && $user->subscription_ends_at?->isFuture() && $user->hasActiveSubscription();
+        $paymentsEnabled = app(PaymentGateway::class)->isEnabled();
+        $liveMode = app(RazorpaySettings::class)->isLiveMode();
 
-        $planData = $priceMatrix[$tier] ?? $priceMatrix['PRO'];
-        $amount = $planData[$billingCycle] ?? $planData['MONTHLY'];
-        $gstAmount = round($amount * (float) config('plans.gst_rate', 0.18), 2); // GST in India
-        $totalAmount = round($amount + $gstAmount, 2);
-
-        return view('pricing.checkout', compact('user', 'tier', 'billingCycle', 'planData', 'amount', 'gstAmount', 'totalAmount'));
+        return view('pricing.checkout', compact('user', 'tier', 'billingCycle', 'planData', 'amount', 'gstAmount', 'totalAmount', 'periodEnd', 'renewing', 'switching', 'paymentsEnabled', 'liveMode'));
     }
 }

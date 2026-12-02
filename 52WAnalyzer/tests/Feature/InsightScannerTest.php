@@ -9,6 +9,7 @@ use App\Models\Stock;
 use App\Models\StockEvent;
 use App\Models\StockInsight;
 use App\Models\User;
+use App\Services\Auth\SingleDeviceSession;
 use App\Services\FeatureAccess;
 use App\Services\Insights\AnnouncementFeedImporter;
 use App\Services\Insights\AnnouncementRules;
@@ -330,7 +331,9 @@ class InsightScannerTest extends TestCase
     private function signIn(User $user): void
     {
         $this->mock(SystemSyncService::class)->shouldReceive('needsDailySyncToday')->andReturn(false);
-        $this->post(route('login.post'), ['email' => $user->email, 'password' => 'secret-pass'])->assertRedirect();
+        $response = $this->post(route('login.post'), ['email' => $user->email, 'password' => 'secret-pass'])->assertRedirect();
+        // Like a browser, keep the device cookie the sign-in set (one device per subscriber).
+        $this->withCredentials()->withCookie(SingleDeviceSession::COOKIE, (string) $response->getCookie(SingleDeviceSession::COOKIE)?->getValue());
     }
 
     public function test_signing_in_scans_the_users_holdings_once_per_day(): void
@@ -357,7 +360,7 @@ class InsightScannerTest extends TestCase
         Http::fake();
         $this->signIn($user);
         Http::assertNothingSent();
-        $this->assertSame('idle', $this->actingAs($user)->getJson(route('insights.daily.status'))->json('state'));
+        $this->assertSame('idle', $this->actingAs($user->fresh())->getJson(route('insights.daily.status'))->json('state'));
     }
 
     public function test_the_daily_scan_is_skipped_without_the_plan_or_without_holdings_or_when_everything_was_sold(): void

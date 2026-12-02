@@ -23,6 +23,7 @@ class OtpService
     private const PURPOSE_LABELS = [
         'login' => 'sign in',
         'register' => 'confirm your new account',
+        'verify_email' => 'confirm your email address',
         'verify_phone' => 'verify your mobile number',
     ];
 

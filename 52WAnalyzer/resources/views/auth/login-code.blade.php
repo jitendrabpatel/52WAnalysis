@@ -27,5 +27,9 @@
             <button type="submit" class="font-semibold text-slate-500 hover:underline dark:text-slate-400">Use another method</button>
         </form>
     </div>
+    <p class="border-t border-slate-100 pt-3 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+        Nothing arrived? Check your Spam folder. A code is sent only to an existing account, so if you have not signed up yet,
+        <a href="{{ route('register') }}" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">create your account</a> first.
+    </p>
 </x-auth.card>
 @endsection

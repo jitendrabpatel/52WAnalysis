@@ -74,3 +74,9 @@ Schedule::command('queue:work --stop-when-empty --max-time=55')
     ->withoutOverlapping(35)
     ->runInBackground()
     ->skip(fn (): bool => BackgroundTasks::$runningFromWeb);
+
+// Renewal reminders before paid plans end, and expiry of ended plans.
+Schedule::command('subscriptions:maintain')
+    ->dailyAt('09:00')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping(30);

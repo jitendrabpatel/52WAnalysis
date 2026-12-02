@@ -247,6 +247,113 @@ class DailyAnalysisService
     }
 
     /**
+     * Add the stocks an uploaded file lists that are not stored for the day yet; rows already stored
+     * are kept as they are. Streaks on the following days are then recounted, since they may now run
+     * through this day.
+     *
+     * @param  list<array<string, mixed>>  $rows52wh  rows in the NSE 52-week-high JSON format
+     * @param  list<array<string, mixed>>  $rowsVg  rows with volume in shares and turnover in rupee lakh
+     * @return array{52wh_added: int, 52wh_kept: int, vg_added: int, vg_kept: int, streaks_recounted: int}
+     */
+    public function mergeArchiveRows(string $tradeDate, array $rows52wh, array $rowsVg, string $note): array
+    {
+        return DB::transaction(function () use ($tradeDate, $rows52wh, $rowsVg, $note): array {
+            $stored52wh = $this->storedSymbols(Daily52wHigh::class, $tradeDate);
+            $storedVg = $this->storedSymbols(DailyVolumeGainer::class, $tradeDate);
+            $new52wh = array_values(array_filter($rows52wh, fn (array $row): bool => ! isset($stored52wh[strtoupper((string) $row['symbol'])])));
+            $newVg = array_values(array_filter($rowsVg, fn (array $row): bool => ! isset($storedVg[strtoupper((string) $row['symbol'])])));
+
+            $added52wh = $new52wh === [] ? 0 : $this->process52WeekHighs($new52wh, $tradeDate);
+            $addedVg = $newVg === [] ? 0 : $this->importArchivedVolumeGainers($newVg, $tradeDate);
+            $recounted = 0;
+            if ($added52wh > 0) {
+                $this->deriveDailySummary($tradeDate, '52WH');
+                $recounted = $this->recountStreaksAfter($tradeDate);
+            }
+            if ($addedVg > 0) {
+                $this->deriveDailySummary($tradeDate, 'VG');
+            }
+
+            $total52wh = Daily52wHigh::whereDate('trade_date', $tradeDate)->count();
+            $totalVg = DailyVolumeGainer::whereDate('trade_date', $tradeDate)->count();
+            $archive = DataArchive::whereDate('trade_date', $tradeDate)->first();
+            $notes = trim(($archive?->notes ? $archive->notes.' ' : '').$note);
+            if ($archive) {
+                $archive->fill(['total_52wh' => $total52wh, 'total_vg' => $totalVg, 'status' => 'COMPLETE', 'notes' => mb_substr($notes, -1000)])->save();
+            } else {
+                DataArchive::create(['trade_date' => $tradeDate, 'source' => 'UPLOAD', 'total_52wh' => $total52wh, 'total_vg' => $totalVg, 'status' => 'COMPLETE', 'notes' => $note]);
+            }
+
+            return [
+                '52wh_added' => $added52wh,
+                '52wh_kept' => count($rows52wh) - count($new52wh),
+                'vg_added' => $addedVg,
+                'vg_kept' => count($rowsVg) - count($newVg),
+                'streaks_recounted' => $recounted,
+            ];
+        });
+    }
+
+    /**
+     * Symbols already stored for the day, as a lookup.
+     *
+     * @param  class-string<Daily52wHigh|DailyVolumeGainer>  $model
+     * @return array<string, true>
+     */
+    public function storedSymbols(string $model, string $tradeDate): array
+    {
+        return $model::query()->whereDate('trade_date', $tradeDate)->join('stocks', 'stocks.id', '=', 'stock_id')
+            ->pluck('stocks.symbol')->mapWithKeys(fn (string $symbol): array => [strtoupper($symbol) => true])->all();
+    }
+
+    /**
+     * Recount 52-week-high streaks and 30-day appearances for every day after $tradeDate (needed when a
+     * missed day is filled in later). Returns how many rows changed.
+     */
+    public function recountStreaksAfter(string $tradeDate): int
+    {
+        $tradeDate = substr($tradeDate, 0, 10);
+        $dates = Daily52wHigh::query()->distinct()->orderBy('trade_date')->pluck('trade_date')
+            ->map(fn ($date): string => substr((string) $date, 0, 10))->unique()->values()->all();
+        $start = array_search($tradeDate, $dates, true);
+        if ($start === false || $start === count($dates) - 1) {
+            return 0;
+        }
+
+        $byDate = [];
+        DB::table('daily_52w_highs')->whereDate('trade_date', '>=', $dates[max(0, $start - 30)])
+            ->orderBy('id')->get(['id', 'stock_id', 'trade_date', 'consecutive_days', 'total_appearances_30d', 'is_new'])
+            ->each(function (object $row) use (&$byDate): void {
+                $byDate[substr((string) $row->trade_date, 0, 10)][(int) $row->stock_id] = $row;
+            });
+
+        $changed = 0;
+        for ($index = $start + 1; $index < count($dates); $index++) {
+            $date = $dates[$index];
+            $previous = $byDate[$dates[$index - 1]] ?? [];
+            $window = array_slice($dates, max(0, $index - 29), $index - max(0, $index - 29) + 1);
+            $dateChanged = false;
+            foreach ($byDate[$date] ?? [] as $stockId => $row) {
+                $consecutive = isset($previous[$stockId]) ? (int) $previous[$stockId]->consecutive_days + 1 : 1;
+                $appearances = count(array_filter($window, fn (string $day): bool => isset($byDate[$day][$stockId])));
+                if ((int) $row->consecutive_days === $consecutive && (int) $row->total_appearances_30d === $appearances) {
+                    continue;
+                }
+                DB::table('daily_52w_highs')->where('id', $row->id)->update(['consecutive_days' => $consecutive, 'total_appearances_30d' => $appearances, 'is_new' => $consecutive === 1]);
+                $row->consecutive_days = $consecutive;
+                $row->total_appearances_30d = $appearances;
+                $changed++;
+                $dateChanged = true;
+            }
+            if ($dateChanged) {
+                $this->deriveDailySummary($date, '52WH');
+            }
+        }
+
+        return $changed;
+    }
+
+    /**
      * Process and insert 52-Week High records with streak and 30-day appearance tracking.
      */
     protected function process52WeekHighs(array $rows, string $tradeDate): int

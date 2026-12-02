@@ -28,24 +28,26 @@ class AccountSecurityTest extends TestCase
 
     public function test_a_plan_cannot_be_activated_without_a_real_payment(): void
     {
-        config(['billing.sandbox_payments' => false]);
         $user = User::factory()->create();
 
-        $this->actingAs($user)->post(route('payment.verify'), ['tier' => 'ELITE', 'billing_cycle' => 'ANNUAL', 'amount' => 1])
-            ->assertRedirect(route('pricing.index'));
+        // Posting made-up payment details is refused: plans change only after Razorpay confirms a payment.
+        $this->actingAs($user)->postJson(route('payment.verify'), ['tier' => 'ELITE', 'billing_cycle' => 'ANNUAL', 'amount' => 1])
+            ->assertStatus(400);
+        $this->actingAs($user)->postJson(route('payment.verify'), ['razorpay_order_id' => 'order_fake', 'razorpay_payment_id' => 'pay_fake', 'razorpay_signature' => 'fake'])
+            ->assertStatus(404);
 
         $this->assertNotSame('ELITE', $user->fresh()->subscription_tier);
         $this->assertDatabaseCount('payments', 0);
     }
 
-    public function test_sandbox_payments_still_work_when_switched_on_for_local_testing(): void
+    public function test_the_old_sandbox_switch_no_longer_grants_plans(): void
     {
         config(['billing.sandbox_payments' => true]);
         $user = User::factory()->create();
 
-        $this->actingAs($user)->post(route('payment.verify'), ['tier' => 'PRO', 'billing_cycle' => 'MONTHLY', 'amount' => 499])
-            ->assertRedirect(route('profile'));
+        $this->actingAs($user)->postJson(route('payment.verify'), ['tier' => 'PRO', 'billing_cycle' => 'MONTHLY', 'amount' => 499])
+            ->assertStatus(400);
 
-        $this->assertSame('PRO', $user->fresh()->subscription_tier);
+        $this->assertNotSame('PRO', $user->fresh()->subscription_tier);
     }
 }

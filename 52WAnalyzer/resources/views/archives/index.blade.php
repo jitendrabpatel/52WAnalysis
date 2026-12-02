@@ -67,6 +67,33 @@
         </div>
     </div>
 
+    <!-- Import a missed day from NSE files (admin only) -->
+    <details class="glass-card rounded-2xl p-4" @if($errors->hasAny(['trade_date', 'file_52wh', 'file_vg'])) open @endif>
+        <summary class="cursor-pointer text-sm font-extrabold text-slate-900 dark:text-white">⬆️ Import a missed day from NSE files</summary>
+        <p class="mt-2 text-xs text-slate-600 dark:text-slate-400">
+            Forgot to download or sync a day? Upload the NSE 52-week-high and/or volume-gainer file for that date: the JSON the NSE site serves, or its CSV or Excel download. You will see a preview first. Stocks already stored for that date are kept; only missing ones are added, and streaks on later days are recounted.
+        </p>
+        <form method="POST" action="{{ route('archives.import.preview') }}" enctype="multipart/form-data" class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-4 md:items-end">
+            @csrf
+            <label class="space-y-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+                <span class="block">Trading date</span>
+                <input type="date" name="trade_date" value="{{ old('trade_date', now()->subWeekday()->toDateString()) }}" max="{{ now()->toDateString() }}" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                @error('trade_date')<span class="block text-rose-600">{{ $message }}</span>@enderror
+            </label>
+            <label class="space-y-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+                <span class="block">52-week highs file</span>
+                <input type="file" name="file_52wh" accept=".json,.txt,.csv,.xlsx" class="block w-full text-xs">
+                @error('file_52wh')<span class="block text-rose-600">{{ $message }}</span>@enderror
+            </label>
+            <label class="space-y-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+                <span class="block">Volume gainers file</span>
+                <input type="file" name="file_vg" accept=".json,.txt,.csv,.xlsx" class="block w-full text-xs">
+                @error('file_vg')<span class="block text-rose-600">{{ $message }}</span>@enderror
+            </label>
+            <button type="submit" data-loading-label="Reading…" class="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-indigo-500">Preview import</button>
+        </form>
+    </details>
+
     <!-- Filters, page size and bulk download (admin only) -->
     <div class="glass-card space-y-4 rounded-2xl p-4">
         <form method="GET" action="{{ route('archives.index') }}" class="flex flex-wrap items-end gap-3">

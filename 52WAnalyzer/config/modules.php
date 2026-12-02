@@ -138,6 +138,14 @@ return [
         'section' => 'Account',
     ],
     [
+        'label' => 'Payments',
+        'route' => 'admin.payments.index',
+        'active' => ['admin.payments.*'],
+        'icon' => 'PY',
+        'section' => 'Account',
+        'admin_only' => true,
+    ],
+    [
         'label' => 'Compliance',
         'route' => 'admin.compliance.index',
         'active' => ['admin.compliance.*'],

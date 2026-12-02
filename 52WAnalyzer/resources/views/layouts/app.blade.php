@@ -240,6 +240,16 @@
 
     <main id="app-main" class="min-w-0 w-full flex-1 px-4 py-6 pb-24 transition-[padding] sm:px-6 md:pb-6 lg:pl-64">
         <div class="mx-auto w-full max-w-7xl">
+        {{-- Password sign-ups confirm their email by code, which starts the free trial. --}}
+        @auth
+            @if(auth()->user()->email_verified_at === null && ! auth()->user()->isAdmin() && ! request()->routeIs('email.*'))
+                <div class="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200 sm:text-sm" role="status">
+                    <span>📧 Confirm your email address{{ auth()->user()->trial_ends_at === null && auth()->user()->role === 'guest' ? ' to start your 7-day free trial' : '' }}.</span>
+                    <a href="{{ route('email.verify') }}" class="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500">Confirm now</a>
+                </div>
+            @endif
+        @endauth
+
         <!-- Flash session message -->
         @if(session('success'))
             <div class="mb-6 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm font-medium flex items-center justify-between shadow-sm">

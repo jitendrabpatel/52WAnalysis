@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Services\Auth\PasskeyLoginResponse;
 use App\Services\Brokers\BrokerManager;
 use App\Services\FeatureAccess;
+use App\Services\Payments\PaymentGateway;
+use App\Services\Payments\RazorpayGateway;
 use App\Services\Sms\LogSmsGateway;
 use App\Services\Sms\SmsGateway;
 use App\Services\Sms\TwilioSmsGateway;
@@ -21,6 +23,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(FeatureAccess::class);
+        // Subscription payments go through Razorpay; another gateway can be bound here instead.
+        $this->app->bind(PaymentGateway::class, RazorpayGateway::class);
         $this->app->singleton(BrokerManager::class);
         $this->app->bind(PasskeyLoginResponseContract::class, PasskeyLoginResponse::class);
         $this->app->bind(SmsGateway::class, fn (): SmsGateway => match (config('sms.driver')) {

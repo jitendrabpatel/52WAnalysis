@@ -33,6 +33,7 @@ class User extends Authenticatable implements PasskeyUser
     protected $hidden = [
         'password',
         'remember_token',
+        'current_device_token',
     ];
 
     protected function casts(): array

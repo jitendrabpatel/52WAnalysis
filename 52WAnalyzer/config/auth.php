@@ -114,4 +114,19 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | One device at a time
+    |--------------------------------------------------------------------------
+    |
+    | Signing in on a new device signs the previous one out, so a subscription cannot be shared.
+    | Admin accounts may stay signed in on several devices.
+    |
+    */
+
+    'single_device' => [
+        'enabled' => (bool) env('AUTH_SINGLE_DEVICE', true),
+        'exempt_admins' => true,
+    ],
+
 ];

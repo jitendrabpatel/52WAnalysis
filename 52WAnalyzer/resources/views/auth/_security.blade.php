@@ -9,14 +9,20 @@
     <ul class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
         <li class="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/50">
             <span class="text-slate-600 dark:text-slate-300">Email</span>
-            <span class="font-bold {{ $user->email_verified_at ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">{{ $user->email_verified_at ? '✓ Verified' : 'Not verified' }}</span>
+            @if($user->email_verified_at)
+                <span class="font-bold text-emerald-600 dark:text-emerald-400">✓ Verified</span>
+            @else
+                <a href="{{ route('email.verify') }}" class="font-bold text-amber-600 underline dark:text-amber-400">Confirm now</a>
+            @endif
         </li>
         <li class="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/50">
             <span class="text-slate-600 dark:text-slate-300">Mobile</span>
             @if($user->phone_verified_at)
                 <span class="font-bold text-emerald-600 dark:text-emerald-400">✓ Verified</span>
-            @else
+            @elseif(config('sms.available'))
                 <a href="{{ route('phone.verify') }}" class="font-bold text-indigo-600 underline dark:text-indigo-400">Verify now</a>
+            @else
+                <span class="font-semibold text-slate-500">Not verified yet</span>
             @endif
         </li>
         <li class="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/50">

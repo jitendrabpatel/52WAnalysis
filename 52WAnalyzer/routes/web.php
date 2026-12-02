@@ -2,10 +2,12 @@
 
 use App\Http\Controllers\AdminComplianceController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminPaymentController;
 use App\Http\Controllers\AdminSupportController;
 use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\ArchiveController;
+use App\Http\Controllers\ArchiveImportController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BrokerConnectionController;
 use App\Http\Controllers\ClientOnboardingController;
@@ -14,6 +16,7 @@ use App\Http\Controllers\CreditController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DateMatrixController;
 use App\Http\Controllers\DisplaySettingsController;
+use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\FeatureAccessController;
 use App\Http\Controllers\FundFlowSignalController;
 use App\Http\Controllers\GoogleAuthController;
@@ -73,6 +76,13 @@ Route::middleware('guest')->group(function () {
     Route::post('/forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
     Route::get('/reset-password/{token}', [PasswordResetController::class, 'reset'])->name('password.reset');
     Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:8,1')->name('password.update');
+});
+
+// Confirm the signed-in user's email with a code (starts the free trial for password sign-ups).
+Route::middleware('auth')->prefix('account/email')->name('email.')->group(function () {
+    Route::get('/', [EmailVerificationController::class, 'show'])->name('verify');
+    Route::post('/send', [EmailVerificationController::class, 'send'])->middleware('throttle:5,1')->name('send');
+    Route::post('/confirm', [EmailVerificationController::class, 'confirm'])->middleware('throttle:10,1')->name('confirm');
 });
 
 Route::middleware('auth')->prefix('account/phone')->name('phone.')->group(function () {
@@ -155,6 +165,9 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
     Route::post('/users/{user}/update-tier', [AdminController::class, 'updateUserTier'])->name('admin.users.update-tier');
     Route::get('/export-transactions', [AdminController::class, 'exportTransactionsCsv'])->name('admin.export-transactions');
 
+    Route::get('/payments', [AdminPaymentController::class, 'index'])->name('admin.payments.index');
+    Route::put('/payments/settings', [AdminPaymentController::class, 'updateSettings'])->name('admin.payments.settings');
+    Route::post('/payments/test', [AdminPaymentController::class, 'testConnection'])->middleware('throttle:6,1')->name('admin.payments.test');
     Route::get('/compliance', [AdminComplianceController::class, 'index'])->name('admin.compliance.index');
     Route::put('/compliance/holdings', [AdminComplianceController::class, 'updateHoldings'])->name('admin.compliance.holdings');
     Route::get('/compliance/log.csv', [AdminComplianceController::class, 'exportLog'])->name('admin.compliance.export');
@@ -200,9 +213,14 @@ Route::get('/contact/mine', [ContactController::class, 'mine'])->middleware('aut
 Route::get('/pricing', [PricingController::class, 'index'])->name('pricing.index');
 Route::get('/pricing/checkout', [PricingController::class, 'checkout'])->name('pricing.checkout');
 
-// Payment Gateway Processing
-Route::post('/payment/verify', [PaymentController::class, 'verifyPayment'])->name('payment.verify');
-Route::post('/payment/webhook', [PaymentController::class, 'webhook'])->name('payment.webhook');
+// Razorpay Standard Checkout: the server creates the order, the browser pays, the server verifies the
+// signature and confirms with Razorpay. The webhook (signature-checked, no login) covers closed browsers.
+Route::middleware('auth')->group(function () {
+    Route::post('/payment/order', [PaymentController::class, 'order'])->middleware('throttle:10,1')->name('payment.order');
+    Route::post('/payment/verify', [PaymentController::class, 'verify'])->middleware('throttle:20,1')->name('payment.verify');
+    Route::get('/payment/{payment}/receipt', [PaymentController::class, 'receipt'])->name('payment.receipt');
+});
+Route::post('/payment/webhook', [PaymentController::class, 'webhook'])->middleware('throttle:120,1')->name('payment.webhook');
 
 // Starter Tier Facilities (Starter, Pro, Elite, Admin)
 Route::middleware('auth')->group(function () {
@@ -256,6 +274,9 @@ Route::middleware('auth')->group(function () {
     // Raw date-wise data files are for the admin only; no plan or Feature Access setting opens them.
     Route::prefix('archives')->middleware('check.tier:admin')->group(function () {
         Route::get('/', [ArchiveController::class, 'index'])->name('archives.index');
+        // Import a missed day from an NSE file (JSON, CSV or Excel): preview first, then add missing stocks.
+        Route::post('/import/preview', [ArchiveImportController::class, 'preview'])->middleware('throttle:20,1')->name('archives.import.preview');
+        Route::post('/import', [ArchiveImportController::class, 'store'])->middleware('throttle:20,1')->name('archives.import.store');
         Route::get('/bulk-download', [ArchiveController::class, 'bulkDownload'])->middleware('throttle:10,1')->name('archives.bulk-download');
         Route::get('/{date}/raw/{type}', [ArchiveController::class, 'viewFile'])->name('archives.raw');
         Route::get('/{date}/download/{type}', [ArchiveController::class, 'downloadFile'])

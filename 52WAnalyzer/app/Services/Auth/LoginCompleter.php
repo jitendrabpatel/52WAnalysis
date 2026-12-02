@@ -21,6 +21,7 @@ class LoginCompleter
     public function __construct(
         private readonly SystemSyncService $sync,
         private readonly DailyPortfolioScan $scan,
+        private readonly SingleDeviceSession $devices,
     ) {}
 
     /**
@@ -34,6 +35,8 @@ class LoginCompleter
         }
 
         $user->forceFill(['last_login_at' => now()])->save();
+        // One device per subscriber: this browser becomes the only signed-in one.
+        $this->devices->claim($request, $user);
         LoginEvent::query()->create([
             'user_id' => $user->id,
             'method' => $method,
@@ -50,13 +53,8 @@ class LoginCompleter
             }
         }
 
-        $needsPhone = $this->needsPhoneVerification($user);
-        $message = $needsPhone
-            ? "Welcome, {$user->name}! Verify your mobile number to start your free trial."
-            : "Welcome back, {$user->name}! Active Plan: ".($user->getTierBadge()['name'] ?? 'Free').$syncMessage;
-
-        $target = $needsPhone ? route('phone.verify') : redirect()->intended(route('dashboard'))->getTargetUrl();
-        $request->session()->flash('success', $message);
+        $target = redirect()->intended(route('dashboard'))->getTargetUrl();
+        $request->session()->flash('success', "Welcome back, {$user->name}! Active Plan: ".($user->getTierBadge()['name'] ?? 'Free').$syncMessage);
 
         $response = $request->wantsJson()
             ? new JsonResponse(['redirect' => $target])
@@ -68,13 +66,5 @@ class LoginCompleter
         }
 
         return $response;
-    }
-
-    /**
-     * The free trial is a once-per-person gift, so it only starts after a mobile number is verified.
-     */
-    public function needsPhoneVerification(User $user): bool
-    {
-        return $user->phone_verified_at === null && $user->trial_ends_at === null && ! $user->isStarter() && ! $user->isAdmin();
     }
 }

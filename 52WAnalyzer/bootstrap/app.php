@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CheckSubscriptionTier;
+use App\Http\Middleware\EnforceSingleDevice;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsureResearchClientOnboarded;
 use App\Http\Middleware\RunBackgroundTasksWithoutCron;
@@ -16,7 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [RunBackgroundTasksWithoutCron::class]);
+        $middleware->web(append: [EnforceSingleDevice::class, RunBackgroundTasksWithoutCron::class]);
+        // Razorpay cannot send a CSRF token; its webhook is authenticated by signature instead.
+        $middleware->validateCsrfTokens(except: ['payment/webhook']);
         $middleware->alias([
             'check.tier' => CheckSubscriptionTier::class,
             'feature' => EnsureFeatureEnabled::class,
