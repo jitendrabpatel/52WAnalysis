@@ -240,6 +240,9 @@
                     <div class="mt-1 flex justify-between font-mono text-[10px] text-slate-400"><span>−2</span><span class="font-bold text-slate-700 dark:text-slate-200">{{ $component['score'] > 0 ? '+' : '' }}{{ number_format($component['score'], 2) }}</span><span>+2</span></div>
                 @endif
                 <p class="mt-2 text-sm font-semibold text-slate-800 dark:text-slate-200">{{ $component['headline'] }}</p>
+                @if($component['locked'] ?? false)
+                    <a href="{{ route('pricing.index', ['required_tier' => 'ELITE']) }}" class="mt-1 inline-block text-xs font-bold text-amber-700 hover:underline dark:text-amber-300">🔒 Upgrade to see it</a>
+                @endif
             </article>
         @endforeach
     </section>
@@ -295,6 +298,8 @@
                 @endforeach
             </div>
             <p class="mt-3 text-[11px] text-slate-500 dark:text-slate-400">pp = percentage points of a scheme's portfolio. <a href="{{ route('mutual-funds.index', ['stock' => $stock->symbol, 'market_category' => 'ALL']) }}" class="font-semibold text-indigo-600 underline dark:text-indigo-300">Open in MF Trends</a> for scheme-level detail.</p>
+        @elseif($c['institutional']['locked'] ?? false)
+            <div><a href="{{ route('pricing.index', ['required_tier' => 'ELITE']) }}" class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-amber-400/60 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-500/10">🔒 Comes with the {{ config('plans.plans.ELITE.name') }} plan: see which fund houses are buying or selling, month by month</a></div>
         @else
             <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ $c['institutional']['headline'] }}</p>
         @endif

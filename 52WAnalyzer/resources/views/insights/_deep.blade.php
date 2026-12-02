@@ -90,6 +90,13 @@
 
     @case('flows')
         @php($f = $deep['flows'])
+        @if($f['locked'] ?? false)
+            <section class="glass-panel rounded-2xl p-5" aria-label="Fund flows month by month">
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white">📊 Fund buying &amp; selling, month by month</h2>
+                <a href="{{ route('pricing.index', ['required_tier' => 'ELITE']) }}" class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-amber-400/60 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-500/10">🔒 Comes with the {{ config('plans.plans.ELITE.name') }} plan: see which fund houses are buying or selling, month by month</a>
+            </section>
+            @break
+        @endif
         <section class="glass-panel rounded-2xl p-5" aria-label="Fund flows month by month">
             <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -154,11 +161,16 @@
             @else
                 <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <x-ui.kpi-card label="Sector" :value="$s['name']" class="col-span-2 lg:col-span-1 [&_p.font-mono]:text-base" />
+                    @unless($s['funds_locked'] ?? false)
                     <x-ui.kpi-card label="Funds and the sector" :value="$s['signal'] ?? '—'" :description="$s['net_flow_cr'] !== null ? $crore($s['net_flow_cr']).' net, '.implode(' → ', $s['months']) : null" :trend="in_array($s['signal'], ['Rotating in', 'Steady buying', 'Buying picking up'], true) ? 'positive' : (in_array($s['signal'], ['Rotating out', 'Steady selling', 'Selling picking up'], true) ? 'negative' : 'neutral')" class="[&_p.font-mono]:text-base" />
+                    @endunless
                     <x-ui.kpi-card label="20-session move" :value="$pct($s['return_20'])" :description="'Typical '.$s['name'].' stock: '.$pct($s['sector_median_20'])" :trend="$s['return_20'] !== null && $s['sector_median_20'] !== null ? ($s['return_20'] >= $s['sector_median_20'] ? 'positive' : 'negative') : 'neutral'" />
                     <x-ui.kpi-card label="Rank in sector" :value="$s['rank'] ? $s['rank'].' of '.$s['peers'] : '—'" description="By 20-session price move" />
                 </div>
                 <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    @if($s['funds_locked'] ?? false)
+                        <div><a href="{{ route('pricing.index', ['required_tier' => 'ELITE']) }}" class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-amber-400/60 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-500/10">🔒 Comes with the {{ config('plans.plans.ELITE.name') }} plan: see which fund houses are buying or selling, month by month</a></div>
+                    @else
                     <div>
                         <h3 class="text-xs font-extrabold text-slate-700 dark:text-slate-200">Peers funds bought most this month</h3>
                         @forelse($s['peers_bought'] as $peer)
@@ -170,6 +182,7 @@
                             <p class="mt-1.5 text-xs text-slate-500">No peer was net bought this month.</p>
                         @endforelse
                     </div>
+                    @endif
                     @if($position)
                         <div>
                             <h3 class="text-xs font-extrabold text-slate-700 dark:text-slate-200">Your other holdings in this sector</h3>
@@ -179,7 +192,9 @@
                         </div>
                     @endif
                 </div>
+                @unless($s['funds_locked'] ?? false)
                 <p class="mt-3 text-[11px] text-slate-500 dark:text-slate-400"><a href="{{ route('mutual-funds.signals', ['view' => 'sectors']) }}" class="font-semibold text-indigo-600 underline dark:text-indigo-300">See every sector in Sector shifts</a>.</p>
+                @endunless
             @endif
         </section>
         @break

@@ -30,7 +30,7 @@ class WarmMutualFundCacheTest extends TestCase
             $sql = strtolower($query->sql);
             $holdingQueries += str_contains($sql, 'mutual_fund_holdings') && str_contains($sql, 'group by') ? 1 : 0;
         });
-        $this->actingAs(User::factory()->subscribed('PRO')->create())->get(route('mutual-funds.index'))
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())->get(route('mutual-funds.index'))
             ->assertOk()
             ->assertSeeText('Acme');
         $this->assertSame(0, $holdingQueries, 'The page should be served from the prepared cache.');

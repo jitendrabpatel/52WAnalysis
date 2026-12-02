@@ -335,8 +335,8 @@ class StockDeepDive
     private function watchList(array $risk, array $flows, array $sector, ?array $position): array
     {
         $items = [];
-        $add = function (string $tone, string $text) use (&$items): void {
-            $items[] = ['tone' => $tone, 'text' => $text];
+        $add = function (string $tone, string $text, string $source = 'price') use (&$items): void {
+            $items[] = ['tone' => $tone, 'text' => $text, 'source' => $source];
         };
 
         if ($risk['available'] ?? false) {
@@ -359,24 +359,24 @@ class StockDeepDive
         if ($flows['available'] ?? false) {
             $streak = $flows['streak'];
             if ($streak >= 2) {
-                $add('positive', "Actively managed funds were net buyers for {$streak} months in a row.");
+                $add('positive', "Actively managed funds were net buyers for {$streak} months in a row.", 'funds');
             } elseif ($streak <= -2) {
-                $add('negative', 'Actively managed funds were net sellers for '.abs($streak).' months in a row.');
+                $add('negative', 'Actively managed funds were net sellers for '.abs($streak).' months in a row.', 'funds');
             }
             $latest = $flows['latest'];
             if ($latest['opened'] >= 3) {
-                $add('positive', "{$latest['opened']} schemes bought it for the first time in {$latest['month']}.");
+                $add('positive', "{$latest['opened']} schemes bought it for the first time in {$latest['month']}.", 'funds');
             }
             if ($latest['exited'] >= 3) {
-                $add('negative', "{$latest['exited']} schemes sold out completely in {$latest['month']}.");
+                $add('negative', "{$latest['exited']} schemes sold out completely in {$latest['month']}.", 'funds');
             }
         }
 
         if ($sector['available'] ?? false) {
             if (in_array($sector['signal'], ['Rotating in', 'Steady buying', 'Buying picking up'], true)) {
-                $add('positive', "Funds are putting money into {$sector['name']} ({$sector['signal']}).");
+                $add('positive', "Funds are putting money into {$sector['name']} ({$sector['signal']}).", 'funds');
             } elseif (in_array($sector['signal'], ['Rotating out', 'Steady selling', 'Selling picking up'], true)) {
-                $add('negative', "Funds are taking money out of {$sector['name']} ({$sector['signal']}).");
+                $add('negative', "Funds are taking money out of {$sector['name']} ({$sector['signal']}).", 'funds');
             }
             if ($sector['return_20'] !== null && $sector['sector_median_20'] !== null) {
                 $gap = $sector['return_20'] - $sector['sector_median_20'];

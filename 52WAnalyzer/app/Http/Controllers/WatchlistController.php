@@ -7,6 +7,7 @@ use App\Models\DailyVolumeGainer;
 use App\Models\Stock;
 use App\Models\User;
 use App\Models\Watchlist;
+use App\Services\FeatureAccess;
 use App\Services\MutualFundTrendService;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\Request;
@@ -54,7 +55,9 @@ class WatchlistController extends Controller
             'watchlists' => $watchlists,
             'latestHighs' => $this->latestHighs($stockIds),
             'latestVolumeGainers' => $this->latestVolumeGainers($stockIds),
-            'mutualFundSignals' => $trendService->latestStockSignals($stockIds->all()),
+            // Fund activity is part of the MF Trends feature (Elite by default).
+            'fundActivityAllowed' => $fundActivityAllowed = app(FeatureAccess::class)->allows('mutual_funds', $request->user()),
+            'mutualFundSignals' => $fundActivityAllowed ? $trendService->latestStockSignals($stockIds->all()) : collect(),
             'watchlistLimit' => 10,
             'stockLimit' => 100,
             'marketCategory' => $marketCategory,

@@ -155,7 +155,9 @@
                                         @endif
                                     </td>
                                     <td class="py-3 px-4">
-                                        @if($fundSignal)
+                                        @if(! $fundActivityAllowed)
+                                            <a href="{{ route('pricing.index', ['required_tier' => 'ELITE']) }}" class="text-xs font-semibold text-slate-400 hover:text-amber-700">🔒 {{ config('plans.plans.ELITE.name') }} plan</a>
+                                        @elseif($fundSignal)
                                             @php
                                                 $pct = $fundSignal->change_pct;
                                                 $tone = $pct === null ? 'text-emerald-700 dark:text-emerald-300' : ($pct > 0.05 ? 'text-emerald-700 dark:text-emerald-300' : ($pct < -0.05 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300'));

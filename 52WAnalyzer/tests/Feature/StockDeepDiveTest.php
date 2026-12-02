@@ -18,7 +18,7 @@ class StockDeepDiveTest extends TestCase
 
     public function test_the_report_adds_position_risk_fund_flow_and_sector_detail_for_a_holding(): void
     {
-        $user = User::factory()->subscribed('PRO')->create();
+        $user = User::factory()->subscribed('ELITE')->create();
         $stock = $this->stockWithPrices('DEEPCO', 'Deep Co Limited', 'Capital Goods', 100, 1.0);
         $peer = $this->stockWithPrices('PEERCO', 'Peer Co Limited', 'Capital Goods', 100, 0.2);
         $portfolio = Portfolio::create(['user_id' => $user->id, 'name' => 'Main', 'portfolio_type' => 'EQUITY', 'currency' => 'INR']);
@@ -52,13 +52,25 @@ class StockDeepDiveTest extends TestCase
             ->assertSee('Rank in sector')
             ->assertSeeInOrder(['Peers funds bought most this month', 'Peer Co Limited'])
             ->assertSee('None. This is your only Capital Goods holding.');
+
+        // Fund flows are an Elite feature: other plans get the price, risk and sector detail without them.
+        $this->actingAs(User::factory()->subscribed('PRO')->create())->get(route('insights.stock', 'DEEPCO'))
+            ->assertOk()
+            ->assertSee('Typical daily move')
+            ->assertSee('Rank in sector')
+            ->assertSee('Comes with the Elite plan')
+            ->assertDontSee('Actively managed funds were net buyers')
+            ->assertDontSee('Biggest buyers in Oct-26')
+            ->assertDontSee('Alpha Flexi Fund')
+            ->assertDontSee('Peers funds bought most this month')
+            ->assertDontSee('Fund houses: ');
     }
 
     public function test_the_detail_explains_missing_data_instead_of_failing(): void
     {
         $stock = Stock::create(['symbol' => 'BARECO', 'company_name' => 'Bare Co Limited', 'series' => 'EQ', 'asset_class' => 'EQUITY']);
 
-        $this->actingAs(User::factory()->subscribed('PRO')->create())->get(route('insights.stock', $stock->symbol))
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())->get(route('insights.stock', $stock->symbol))
             ->assertOk()
             ->assertSee('Not enough price history yet')
             ->assertSee('No actively managed fund has held this stock')

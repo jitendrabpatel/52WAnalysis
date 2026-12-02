@@ -6,6 +6,7 @@ use App\Exceptions\TrackingLimitReachedException;
 use App\Models\Portfolio;
 use App\Models\Stock;
 use App\Models\StockInsight;
+use App\Services\FeatureAccess;
 use App\Services\Insights\DailyPortfolioScan;
 use App\Services\Insights\InsightRefresher;
 use App\Services\Insights\StockDeepDive;
@@ -139,6 +140,14 @@ class PortfolioInsightController extends Controller
         }
 
         $lastScan = StockInsight::query()->where('stock_id', $stock->id)->value('generated_at');
+        $deep = $deepDive->build($stock, $position, $portfolio, $positions);
+
+        // Fund-flow data belongs to the MF Trends feature (Elite by default). Remove it here, on the server,
+        // so it never reaches the page for other plans.
+        $fundsAllowed = app(FeatureAccess::class)->allows('mutual_funds', $user);
+        if (! $fundsAllowed) {
+            [$report, $deep] = $this->withoutFundData($report, $deep);
+        }
 
         return view('insights.stock', [
             'stock' => $stock,
@@ -146,10 +155,43 @@ class PortfolioInsightController extends Controller
             'report' => $report,
             'position' => $position,
             'portfolio' => $portfolio,
-            'deep' => $deepDive->build($stock, $position, $portfolio, $positions),
+            'deep' => $deep,
+            'fundsAllowed' => $fundsAllowed,
             'canScan' => $tracking->mayScan($user, $stock),
             'untrackedMessage' => $tracking->mayScan($user, $stock) ? null : $this->untrackedMessage($request, $tracking),
         ]);
+    }
+
+    /**
+     * The 360 report without what fund houses did: the fund-house component, its highlights and summary
+     * sentence, the month-by-month fund flows, the sector's fund flows and the fund-based watch items.
+     *
+     * @param  array<string, mixed>  $report
+     * @param  array<string, mixed>  $deep
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>}
+     */
+    private function withoutFundData(array $report, array $deep): array
+    {
+        $report['components']['institutional'] = [
+            'available' => false,
+            'locked' => true,
+            'score' => 0,
+            'headline' => 'What fund houses are doing is part of the '.config('plans.plans.ELITE.name').' plan.',
+            'points' => [],
+            'metrics' => [],
+            'top_buyers' => [],
+            'top_sellers' => [],
+        ];
+        $report['highlights'] = array_values(array_filter($report['highlights'] ?? [], fn (array $item): bool => ($item['area'] ?? '') !== 'Fund houses'));
+        $report['summary'] = trim((string) preg_replace('/\s*Fund houses: .*?(?=\s(?:Price trend|News|Large deals): |$)/s', '', (string) ($report['summary'] ?? '')));
+
+        $deep['flows'] = ['available' => false, 'locked' => true, 'reason' => ''];
+        if (is_array($deep['sector'] ?? null)) {
+            $deep['sector'] = ['signal' => null, 'net_flow_cr' => null, 'peers_bought' => [], 'funds_locked' => true] + $deep['sector'];
+        }
+        $deep['watch'] = array_values(array_filter($deep['watch'] ?? [], fn (array $item): bool => ($item['source'] ?? 'price') !== 'funds'));
+
+        return [$report, $deep];
     }
 
     /**

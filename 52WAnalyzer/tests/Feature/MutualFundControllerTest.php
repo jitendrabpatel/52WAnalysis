@@ -22,7 +22,7 @@ class MutualFundControllerTest extends TestCase
         $this->addHolding('Scheme Beta', '2026-09-01', 'Sep-26', 2.0);
         $this->addHolding('Scheme Beta', '2026-10-01', 'Oct-26', 1.0);
 
-        $response = $this->actingAs(User::factory()->subscribed('PRO')->create())
+        $response = $this->actingAs(User::factory()->subscribed('ELITE')->create())
             ->get(route('mutual-funds.index', [
                 'category' => 'Small Cap',
                 'total_periods' => 1,
@@ -67,7 +67,7 @@ class MutualFundControllerTest extends TestCase
         $this->addHolding('Scheme Beta', '2026-09-01', 'Sep-26', 4.0, $healthcareStock->id, 'Beta AMC', 'Beta Healthcare');
         $this->addHolding('Scheme Beta', '2026-10-01', 'Oct-26', 3.0, $healthcareStock->id, 'Beta AMC', 'Beta Healthcare');
 
-        $response = $this->actingAs(User::factory()->subscribed('PRO')->create())->get(route('mutual-funds.index', [
+        $response = $this->actingAs(User::factory()->subscribed('ELITE')->create())->get(route('mutual-funds.index', [
             'total_periods' => 1,
             'target_count' => 1,
             'market_category' => 'ALL',
@@ -89,7 +89,7 @@ class MutualFundControllerTest extends TestCase
 
     public function test_matrix_rejects_a_holding_change_range_with_minimum_above_maximum(): void
     {
-        $response = $this->actingAs(User::factory()->subscribed('PRO')->create())->getJson(route('mutual-funds.index', [
+        $response = $this->actingAs(User::factory()->subscribed('ELITE')->create())->getJson(route('mutual-funds.index', [
             'holding_change_min' => 5,
             'holding_change_max' => -5,
         ]));
@@ -119,7 +119,7 @@ class MutualFundControllerTest extends TestCase
         $this->addHolding('Scheme Beta', '2026-09-01', 'Sep-26', 2.0, $mainBoard->id);
         $this->addHolding('Scheme Beta', '2026-10-01', 'Oct-26', 1.0, $mainBoard->id);
 
-        $response = $this->actingAs(User::factory()->subscribed('PRO')->create())
+        $response = $this->actingAs(User::factory()->subscribed('ELITE')->create())
             ->get(route('mutual-funds.index', [
                 'total_periods' => 1,
                 'target_count' => 1,
@@ -145,7 +145,7 @@ class MutualFundControllerTest extends TestCase
         $this->addHolding('Scheme Alpha', '2026-09-01', 'Sep-26', 4.0, $stock->id);
         $this->addHolding('Scheme Alpha', '2026-10-01', 'Oct-26', 7.0, $stock->id);
 
-        $this->actingAs(User::factory()->subscribed('PRO')->create())
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
             ->get(route('mutual-funds.index', [
                 'search' => 'RELIANCE',
                 'total_periods' => 1,
@@ -164,7 +164,7 @@ class MutualFundControllerTest extends TestCase
         $this->addHolding('Scheme Beta', '2026-09-01', 'Sep-26', 2.0);
         $this->addHolding('Scheme Beta', '2026-10-01', 'Oct-26', 1.0);
 
-        $response = $this->actingAs(User::factory()->subscribed('PRO')->create())
+        $response = $this->actingAs(User::factory()->subscribed('ELITE')->create())
             ->get(route('mutual-funds.index', [
                 'scheme_code' => 1,
                 'total_periods' => 1,
@@ -193,7 +193,7 @@ class MutualFundControllerTest extends TestCase
     #[DataProvider('invalidSchemeCodes')]
     public function test_invalid_scheme_code_is_rejected(mixed $schemeCode): void
     {
-        $this->actingAs(User::factory()->subscribed('PRO')->create())
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
             ->getJson(route('mutual-funds.index', ['scheme_code' => $schemeCode]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['scheme_code']);
@@ -210,7 +210,7 @@ class MutualFundControllerTest extends TestCase
         Cache::flush();
         $this->addHolding('Scheme Alpha', '2026-09-01', 'Sep-26', 4.0, null, 'Alpha AMC');
         $this->addHolding('Scheme Alpha', '2026-10-01', 'Oct-26', 7.0, null, 'Alpha AMC');
-        $user = User::factory()->subscribed('PRO')->create();
+        $user = User::factory()->subscribed('ELITE')->create();
 
         $this->actingAs($user)->get(route('mutual-funds.index', ['market_category' => 'ALL']))->assertOk();
         $this->actingAs($user)->get(route('mutual-funds.index', ['market_category' => 'ALL']))
@@ -225,7 +225,7 @@ class MutualFundControllerTest extends TestCase
     {
         $this->addHolding('Scheme Alpha', '2026-09-01', 'Sep-26', 4.0);
         $this->addHolding('Scheme Alpha', '2026-10-01', 'Oct-26', 7.0);
-        $user = User::factory()->subscribed('PRO')->create();
+        $user = User::factory()->subscribed('ELITE')->create();
         $query = ['category' => 'Small Cap', 'total_periods' => 1, 'target_count' => 1, 'market_category' => 'ALL'];
 
         $this->actingAs($user)->get(route('mutual-funds.index', $query))->assertOk()->assertSee('+3.00%');
@@ -256,7 +256,7 @@ class MutualFundControllerTest extends TestCase
     {
         $stock = $this->seedActivityHoldings();
 
-        $response = $this->actingAs(User::factory()->subscribed('PRO')->create())->getJson(route('mutual-funds.stock-activity', [
+        $response = $this->actingAs(User::factory()->subscribed('ELITE')->create())->getJson(route('mutual-funds.stock-activity', [
             'stock_id' => $stock->id, 'older' => '2026-09-01', 'newer' => '2026-10-01',
         ]));
 
@@ -299,7 +299,7 @@ class MutualFundControllerTest extends TestCase
     public function test_stock_activity_respects_page_filters_and_supports_unlinked_stocks(): void
     {
         $stock = $this->seedActivityHoldings();
-        $user = User::factory()->subscribed('PRO')->create();
+        $user = User::factory()->subscribed('ELITE')->create();
 
         $this->actingAs($user)->getJson(route('mutual-funds.stock-activity', [
             'stock_id' => $stock->id, 'older' => '2026-09-01', 'newer' => '2026-10-01', 'amc' => 'Beta AMC',
@@ -319,7 +319,7 @@ class MutualFundControllerTest extends TestCase
 
         $this->getJson(route('mutual-funds.stock-activity', ['stock_id' => $stock->id]))->assertUnauthorized();
 
-        $user = User::factory()->subscribed('PRO')->create();
+        $user = User::factory()->subscribed('ELITE')->create();
         $this->actingAs($user)->getJson(route('mutual-funds.stock-activity', ['stock_id' => $stock->id, 'older' => '2020-01-01', 'newer' => '2026-10-01']))
             ->assertStatus(422)->assertJsonValidationErrors('older');
         $this->actingAs($user)->getJson(route('mutual-funds.stock-activity', ['stock_id' => $stock->id, 'older' => '2026-10-01', 'newer' => '2026-10-01']))
@@ -332,7 +332,7 @@ class MutualFundControllerTest extends TestCase
     {
         $this->seedActivityHoldings();
 
-        $this->actingAs(User::factory()->subscribed('PRO')->create())
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
             ->get(route('mutual-funds.index', ['category' => 'Small Cap', 'total_periods' => 1, 'target_count' => 1, 'market_category' => 'ALL']))
             ->assertOk()
             ->assertSee('data-stock-activity', false)
@@ -353,7 +353,7 @@ class MutualFundControllerTest extends TestCase
         $this->addHolding('Scheme Alpha', '2026-09-01', 'Sep-26', 5.0, $linked->id, 'Alpha AMC', 'Other Company Ltd.');
         $this->addHolding('Scheme Alpha', '2026-10-01', 'Oct-26', 6.0, $linked->id, 'Alpha AMC', 'Other Company Ltd.');
 
-        $response = $this->actingAs(User::factory()->subscribed('PRO')->create())
+        $response = $this->actingAs(User::factory()->subscribed('ELITE')->create())
             ->get(route('mutual-funds.index', ['stock' => 'concordbio', 'market_category' => 'ALL', 'total_periods' => 1, 'target_count' => 1]));
 
         $response->assertOk()
@@ -372,7 +372,7 @@ class MutualFundControllerTest extends TestCase
         $this->addHolding('Scheme Alpha', '2026-09-01', 'Sep-26', 2.0);
         $this->addHolding('Scheme Alpha', '2026-10-01', 'Oct-26', 4.0);
 
-        $this->actingAs(User::factory()->subscribed('PRO')->create())
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
             ->get(route('mutual-funds.index', ['stock' => 'NOSUCH', 'market_category' => 'ALL', 'total_periods' => 1, 'target_count' => 1]))
             ->assertOk()
             ->assertSee('We could not find a stock with the symbol')
@@ -385,7 +385,7 @@ class MutualFundControllerTest extends TestCase
         $this->addHolding('Scheme Alpha', '2026-09-01', 'Sep-26', 2.0, null, 'Alpha AMC', 'Concord Biotech Ltd.');
         $this->addHolding('Scheme Alpha', '2026-10-01', 'Oct-26', 4.0, null, 'Alpha AMC', 'Concord Biotech Ltd.');
 
-        $this->actingAs(User::factory()->subscribed('PRO')->create())->getJson(route('mutual-funds.stock-activity', ['stock_id' => $stock->id, 'older' => '2026-09-01', 'newer' => '2026-10-01']))
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())->getJson(route('mutual-funds.stock-activity', ['stock_id' => $stock->id, 'older' => '2026-09-01', 'newer' => '2026-10-01']))
             ->assertOk()
             ->assertJsonPath('data.totals.buying_funds', 1)
             ->assertJsonPath('data.amcs.0.amc', 'Alpha AMC');
@@ -393,7 +393,7 @@ class MutualFundControllerTest extends TestCase
 
     public function test_the_360_report_links_to_the_stock_specific_page(): void
     {
-        $user = User::factory()->subscribed('PRO')->create();
+        $user = User::factory()->subscribed('ELITE')->create();
         $stock = Stock::create(['symbol' => 'CONCORDBIO', 'company_name' => 'Concord Biotech Limited', 'series' => 'EQ', 'asset_class' => 'EQUITY']);
         foreach (['S1', 'S2'] as $scheme) {
             $this->addHolding($scheme, '2026-09-01', 'Sep-26', 2.0, $stock->id, 'Alpha AMC', 'Concord Biotech Limited');

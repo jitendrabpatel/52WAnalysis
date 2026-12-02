@@ -76,22 +76,22 @@ return [
             'default' => 'starter',
         ],
         'mutual_funds' => [
-            'label' => 'MF Trends (last 3 months)',
-            'description' => 'Monthly mutual-fund holding changes over the last three months, with category, sector and market filters.',
+            'label' => 'MF Trends',
+            'description' => 'Monthly mutual-fund holding changes. Elite only; if opened to another plan here, that plan sees the last three months without the advanced filters.',
             'group' => 'Funds',
-            'default' => 'starter',
+            'default' => 'elite',
         ],
         'mutual_funds_full' => [
             'label' => 'MF Trends: 12 months and all filters',
             'description' => 'Up to 12 months of holding changes, plus fund-house, scheme, holding-change, market-cap and buying/selling filters.',
             'group' => 'Funds',
-            'default' => 'pro',
+            'default' => 'elite',
         ],
         'fund_flow_signals' => [
             'label' => 'Fund Flow Tracker',
             'description' => 'Unusual buying and selling by funds, new entries and complete exits, sector shifts, and which schemes moved.',
             'group' => 'Funds',
-            'default' => 'pro',
+            'default' => 'elite',
         ],
         'fund_flow_signals_advanced' => [
             'label' => 'Fund Flow Tracker: advanced views',

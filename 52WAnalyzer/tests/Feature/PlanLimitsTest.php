@@ -41,28 +41,19 @@ class PlanLimitsTest extends TestCase
         $this->assertNull(app(ReportAllowance::class)->monthlyLimit(User::factory()->create(['role' => 'admin'])));
     }
 
-    public function test_mf_trends_and_the_fund_flow_tracker_are_split_across_plans(): void
+    public function test_mf_trends_and_the_fund_flow_tracker_are_elite_only(): void
     {
-        $starter = User::factory()->subscribed('STARTER')->create();
-        $investor = User::factory()->subscribed('PRO')->create();
+        foreach (['STARTER', 'PRO'] as $tier) {
+            $user = User::factory()->subscribed($tier)->create();
+            $this->actingAs($user)->get(route('mutual-funds.index'))->assertRedirect(route('pricing.index', ['required_tier' => 'ELITE']));
+            $this->actingAs($user)->get(route('mutual-funds.signals'))->assertRedirect(route('pricing.index', ['required_tier' => 'ELITE']));
+            $this->actingAs($user)->get(route('mutual-funds.signals.schemes'))->assertRedirect();
+            $this->actingAs($user)->get(route('mutual-funds.stock-activity'))->assertRedirect();
+        }
 
-        // Starter: MF Trends without the advanced filters, and no Fund Flow Tracker.
-        $this->actingAs($starter)->get(route('mutual-funds.index', ['smart_filter' => 'positive', 'holding_change_min' => 5]))
-            ->assertOk()
-            ->assertViewHas('fullAccess', false)
-            ->assertViewHas('holdingChangeMin', null)
-            ->assertViewHas('smartFilter', '')
-            ->assertDontSee('name="holding_change_min"', false);
-        $this->actingAs($starter)->get(route('mutual-funds.signals'))->assertRedirect();
-
-        // Investor: full MF Trends and the core tracker views; advanced views lead to the plans page.
-        $this->actingAs($investor)->get(route('mutual-funds.index'))->assertOk()->assertViewHas('fullAccess', true);
-        $this->actingAs($investor)->get(route('mutual-funds.signals', ['view' => 'unusual']))
-            ->assertOk()
-            ->assertViewHas('advanced', false);
-        $this->actingAs($investor)->get(route('mutual-funds.signals', ['view' => 'basket']))
-            ->assertRedirect(route('pricing.index', ['required_tier' => 'ELITE']));
-        $this->actingAs($investor)->getJson(route('mutual-funds.signals.sector', ['sector' => 'Banks']))->assertStatus(302);
+        $elite = User::factory()->subscribed('ELITE')->create();
+        $this->actingAs($elite)->get(route('mutual-funds.index'))->assertOk()->assertViewHas('fullAccess', true);
+        $this->actingAs($elite)->get(route('mutual-funds.signals', ['view' => 'basket']))->assertOk()->assertViewHas('advanced', true);
     }
 
     public function test_no_plan_downloads_raw_market_data(): void

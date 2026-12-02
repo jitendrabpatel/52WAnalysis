@@ -14,7 +14,7 @@ class WatchlistControllerTest extends TestCase
 
     public function test_every_stock_on_the_list_shows_by_default_with_its_sector_and_fund_activity(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->subscribed('ELITE')->create();
         $watchlist = $user->watchlists()->create(['name' => 'longterm']);
         $sme = Stock::create(['symbol' => 'FROG', 'company_name' => 'Frog Innovations', 'series' => 'SM', 'asset_class' => 'EQUITY', 'sector' => 'Telecommunication']);
         $main = Stock::create(['symbol' => 'DMART', 'company_name' => 'Avenue Supermarts', 'series' => 'EQ', 'asset_class' => 'EQUITY', 'sector' => 'Consumer Services']);
@@ -43,6 +43,19 @@ class WatchlistControllerTest extends TestCase
             ->assertOk()
             ->assertDontSee('Frog Innovations')
             ->assertSeeText('1 stock is hidden by the Main Board filter.');
+    }
+
+    public function test_fund_activity_on_watchlists_is_an_elite_feature(): void
+    {
+        $user = User::factory()->subscribed('PRO')->create();
+        $watchlist = $user->watchlists()->create(['name' => 'ideas']);
+        $watchlist->stocks()->attach(Stock::create(['symbol' => 'DMART', 'company_name' => 'Avenue Supermarts', 'series' => 'EQ'])->id);
+
+        $this->actingAs($user)->get(route('watchlists.index'))
+            ->assertOk()
+            ->assertSee('DMART')
+            ->assertSeeText('🔒 Elite plan')
+            ->assertViewHas('mutualFundSignals', fn ($signals): bool => $signals->isEmpty());
     }
 
     public function test_guest_is_redirected_to_sign_in(): void
