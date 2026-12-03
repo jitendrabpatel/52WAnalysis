@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminPaymentController;
 use App\Http\Controllers\AdminSupportController;
 use App\Http\Controllers\AdminSystemController;
+use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\ArchiveImportController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstrumentSuggestionController;
 use App\Http\Controllers\MutualFundController;
 use App\Http\Controllers\OtpLoginController;
+use App\Http\Controllers\PasswordChangeController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PhoneVerificationController;
@@ -149,6 +151,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{connection}', [BrokerConnectionController::class, 'destroy'])->name('destroy');
     });
 
+    Route::get('/password/change', [PasswordChangeController::class, 'edit'])->name('password.change');
+    Route::put('/password/change', [PasswordChangeController::class, 'update'])->middleware('throttle:10,1')->name('password.change.update');
+
     Route::prefix('watchlists')->name('watchlists.')->middleware('feature:watchlists')->group(function () {
         Route::get('/', [WatchlistController::class, 'index'])->name('index');
         Route::post('/', [WatchlistController::class, 'store'])->name('store');
@@ -178,6 +183,10 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
     Route::put('/support/settings', [AdminSupportController::class, 'settings'])->name('admin.support.settings');
     Route::get('/support/{ticket}', [AdminSupportController::class, 'show'])->name('admin.support.show');
     Route::put('/support/{ticket}', [AdminSupportController::class, 'update'])->name('admin.support.update');
+    Route::get('/create-users', [AdminUserController::class, 'index'])->name('admin.created-users.index');
+    Route::post('/create-users', [AdminUserController::class, 'store'])->middleware('throttle:30,1')->name('admin.created-users.store');
+    Route::post('/create-users/{user}/reset-password', [AdminUserController::class, 'resetPassword'])->name('admin.created-users.reset');
+    Route::delete('/create-users/{user}', [AdminUserController::class, 'destroy'])->name('admin.created-users.destroy');
     Route::get('/features', [FeatureAccessController::class, 'index'])->name('admin.features.index');
     Route::put('/features', [FeatureAccessController::class, 'update'])->name('admin.features.update');
     Route::delete('/features/{feature}', [FeatureAccessController::class, 'reset'])->name('admin.features.reset');

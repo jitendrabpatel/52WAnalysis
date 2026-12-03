@@ -31,6 +31,8 @@
         </li>
     </ul>
 
+    <a href="{{ route('password.change') }}" class="inline-block text-xs font-bold text-indigo-600 underline dark:text-indigo-400">Change password</a>
+
     <div class="space-y-3" data-passkey-wrap>
         <div>
             <h4 class="text-xs font-bold text-slate-900 dark:text-white">Fingerprint, face or screen-lock sign-in (passkeys)</h4>

@@ -95,7 +95,10 @@ class SupportDesk
      */
     public function notificationEmails(): array
     {
-        return array_values(array_filter((array) AppSetting::get(self::NOTIFY_SETTING, []), fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL)));
+        $valid = fn (array $emails): array => array_values(array_filter($emails, fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL)));
+
+        // Addresses saved in Admin > Support Desk win; the .env list (SUPPORT_NOTIFICATION_EMAILS) is the default.
+        return $valid((array) AppSetting::get(self::NOTIFY_SETTING, [])) ?: $valid((array) config('support.notification_emails', []));
     }
 
     /**

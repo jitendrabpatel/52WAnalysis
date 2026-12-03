@@ -3,7 +3,9 @@
 namespace App\Mail;
 
 use App\Models\SupportTicket;
+use App\Services\SupportDesk;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
@@ -19,7 +21,12 @@ class SupportTicketMail extends Mailable
     {
         $reference = $this->ticket->reference;
 
-        return new Envelope(subject: match ($this->kind) {
+        // Replying to an alert goes to the customer; replying to a customer's email goes to the support inbox.
+        $replyTo = $this->kind === 'alert'
+            ? [new Address($this->ticket->email, $this->ticket->name)]
+            : array_map(fn (string $email): Address => new Address($email), array_slice(app(SupportDesk::class)->notificationEmails(), 0, 1));
+
+        return new Envelope(replyTo: $replyTo, subject: match ($this->kind) {
             'received' => "We received your request {$reference}",
             'alert' => ($this->ticket->priority === 'high' ? '[HIGH] ' : '')."New {$this->ticket->categoryLabel()} {$reference}: {$this->ticket->subject}",
             default => "Update on your request {$reference}: {$this->ticket->statusLabel()}",

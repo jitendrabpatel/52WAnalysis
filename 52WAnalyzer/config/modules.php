@@ -170,6 +170,14 @@ return [
         'admin_only' => true,
     ],
     [
+        'label' => 'Create Users',
+        'route' => 'admin.created-users.index',
+        'active' => ['admin.created-users.*'],
+        'icon' => 'CU',
+        'section' => 'Account',
+        'admin_only' => true,
+    ],
+    [
         'label' => 'Admin Panel',
         'route' => 'admin.dashboard',
         'active' => ['admin.*'],

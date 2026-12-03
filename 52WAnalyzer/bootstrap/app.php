@@ -4,6 +4,7 @@ use App\Http\Middleware\CheckSubscriptionTier;
 use App\Http\Middleware\EnforceSingleDevice;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsureResearchClientOnboarded;
+use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\RunBackgroundTasksWithoutCron;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [EnforceSingleDevice::class, RunBackgroundTasksWithoutCron::class]);
+        $middleware->web(append: [EnforceSingleDevice::class, ForcePasswordChange::class, RunBackgroundTasksWithoutCron::class]);
         // Razorpay cannot send a CSRF token; its webhook is authenticated by signature instead.
         $middleware->validateCsrfTokens(except: ['payment/webhook']);
         $middleware->alias([

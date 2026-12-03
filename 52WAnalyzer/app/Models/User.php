@@ -46,6 +46,7 @@ class User extends Authenticatable implements PasskeyUser
             'subscription_ends_at' => 'datetime',
             'password' => 'hashed',
             'credit_balance' => 'integer',
+            'must_change_password' => 'boolean',
             'insights_scanned_on' => 'date',
             'display_preferences' => 'array',
         ];
